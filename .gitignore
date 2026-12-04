@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Local environment
+.env
+*.log
+.DS_Store
+Thumbs.db
+
+# SRD datasets (generated — run build_srd.py / sync_srd.py)
+systems/dnd5e/data/*.json

@@ -1,0 +1,112 @@
+# ref/scripts — что запускать за столом
+
+Короткая справка по скриптам, которые реально нужны в игре. Не заменяет `--help` у тех команд, где он есть, и не описывает внутренние утилиты.
+
+Запускать из корня папки скилла (там, где лежит `SKILL.md`).
+
+На Windows — `python`, не `python3`. Если кириллица в выводе ломается — `set PYTHONIOENCODING=utf-8` (PowerShell: `$env:PYTHONIOENCODING='utf-8'`).
+
+## Броски и ROLLS — обязательный путь
+
+```text
+python scripts\roll.py roll --log "<модуль>\ROLLS.md" --scene "<сцена>" --who "<кто>" --check "<что>" [--notation d20+8] [--vs attack|save|check] [--dc N] [--dmg 1d8+8] [--secret]
+python scripts\roll.py init --log "<модуль>\ROLLS.md" --scene "<сцена>" --combatants "Геук:1,Тобин:1,Гальт:3"
+```
+
+`roll.py` бросает через `dice.py` и **сразу пишет строку в `ROLLS.md`**. Это единственный разрешённый путь для броска за столом: нет вызова — нет результата. `--dmg` добавляет строку урона при попадании/крите. `init` бросает инициативу каждому и печатает порядок.
+
+Пример вывода:
+
+```text
+Геук — Атака мечом: d20 18 + 8 = 26  vs AC 18 — HIT; урон 1d8+8 = 9
+[init] 1. Геук 21; 2. Гальт 7; 3. Тобин 2
+```
+
+`dice.py` — сырой роллер без записи; для игры не использовать напрямую, только для проверки и генерации.
+
+## Броски
+
+```text
+python scripts\dice.py <нотация> [--silent] [--vs check|save|attack] [--dc N] [-c КАМПАНИЯ | --system NAME]
+```
+
+| Пример | Что делает |
+|---|---|
+| `python scripts\dice.py d20+5` | d20 + 5 |
+| `python scripts\dice.py d20 adv` | преимущество |
+| `python scripts\dice.py d20+3 dis` | помеха с +3 |
+| `python scripts\dice.py 2d6+3` | 2d6 + 3 |
+| `python scripts\dice.py 4d6kh3` | генерация характеристик |
+| `python scripts\dice.py d20+5 --vs attack --dc 15` | атака против AC |
+| `python scripts\dice.py d20+3 --vs save --dc 13` | спасбросок |
+| `python scripts\dice.py d20+5 --dc 14` | проверка против DC |
+
+`dice.py` не поддерживает `--help`; синтаксис — выше. Натуральные 20/1 помечаются только там, где система даёт им значение (`--vs`).
+
+## Бой
+
+```text
+python scripts\combat.py init '<json>'
+python scripts\combat.py tracker '<json>'
+python scripts\combat.py attack --atk <бонус> --ac <AC> --dmg <нотация> [--crit]
+```
+
+`init` сортирует по инициативе системы. Для боя с записью в `ROLLS.md` используй `roll.py init` (см. выше); `combat.py init` — когда лог не нужен. Пример:
+
+```text
+python scripts\combat.py init '[{"name":"Мира","dex_mod":3,"hp":24,"ac":14,"type":"pc"},{"name":"Гончая","dex_mod":1,"hp":11,"ac":12,"type":"npc"}]'
+```
+
+`attack` разрешает атаку и урон; `--crit` — только когда критический эффект уже подтверждён правилами/ситуацией. `combat.py` не поддерживает `--help`; синтаксис — выше.
+
+## Состояния, эффекты, спасброски смерти
+
+```text
+python scripts\tracker.py -c <кампания> status
+python scripts\tracker.py -c <кампания> condition add "Мира" "prone"
+python scripts\tracker.py -c <кампания> condition remove "Мира" "prone"
+python scripts\tracker.py -c <кампания> saves "Мира" failure
+```
+
+`tracker.py -h` — подкоманды и аргументы. Не запускай `clear`, пока бой действительно не закончен.
+
+## Календарь
+
+```text
+python scripts\calendar.py -c <кампания> now
+python scripts\calendar.py -c <кампания> rest long
+python scripts\calendar.py -c <кампания> advance 2 days
+python scripts\calendar.py -c <кампания> events
+```
+
+`calendar.py -h` — `init`, `advance`, `rest`, `now`, `set`, `time`, `events`. Даты и время — для DM; игроку показывай последствия, а не цифры.
+
+## Поиск по кампании
+
+```text
+python scripts\campaign_search.py -c <кампания> <ключевые слова>
+python scripts\campaign_search.py -c <кампания> --files state,log,npcs <ключевые слова>
+```
+
+Ключевые слова — через пробел, логика AND. `--files` — какие файлы искать. `-C` — контекст.
+
+## D&D 5e: опыт, персонаж, справка
+
+```text
+python systems\dnd5e\xp.py calc --level 3 --players 2 --monsters "goblin:1/4:3,orc:1/2:2"
+python systems\dnd5e\xp.py award --campaign <кампания> --characters "Мира" --monsters "goblin:1/4:3"
+python systems\dnd5e\xp.py check --campaign <кампания>
+
+python systems\dnd5e\character.py calc --class fighter --level 1 STR=15 DEX=10 CON=14 INT=9 WIS=11 CHA=13
+python systems\dnd5e\character.py levelup --class fighter --from 1 --hp-roll 7 --con-mod 2
+python systems\dnd5e\lookup.py spell "fireball"
+python systems\dnd5e\lookup.py monster "goblin"
+```
+
+`xp.py -h`, `tracker.py -h`, `calendar.py -h`, `campaign_search.py -h` — полные команды. `dice`, `combat`, `character`, `lookup` не поддерживают `-h`; синтаксис — здесь и в `systems\dnd5e\system.md`.
+
+`lookup.py` требует сгенерированный SRD-датасет в `systems\dnd5e\data\`; если его нет, сначала смотри `systems\dnd5e\system.md`. `build_srd.py` — утилита подготовки, не игровая команда.
+
+## Не использовать
+
+`paths.py`, `utf8io.py`, `build_srd.py`, `build_supplemental.py`, `sync_srd.py` — внутренние утилиты, не игровые команды.

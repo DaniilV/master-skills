@@ -1,0 +1,29 @@
+master-skills
+=============
+
+This repository is a derivative of open-tabletop-gm:
+
+  https://github.com/Bobby-Gray/open-tabletop-gm
+  Copyright (c) 2026 Neural Initiative LLC
+  Licensed under the GNU Affero General Public License v3.0 or later.
+
+The `scripts/` and `systems/` directories are based on that project
+(v0.18.0, commit 9d5acb6), with modifications. The narrative procedures
+(`SKILL.md`, `table-contract.md`, `build/`, `run/`, `ref/`, `templates/`)
+are part of this derivative and are distributed under the same license.
+
+D&D 5e SRD data
+---------------
+
+The optional SRD dataset built by `systems/dnd5e/build_srd.py` is generated
+from these upstream sources:
+
+  - 5e-bits/5e-database - MIT License; SRD content under the Open Game
+    License 1.0a.
+  - FoundryVTT/dnd5e - MIT License; SRD content under CC-BY-4.0.
+
+The generated JSON files are not committed to this repository. Attribution
+for the upstream sources is retained here and in the build script.
+
+D&D is a trademark of Wizards of the Coast. This project is not affiliated
+with or endorsed by Wizards of the Coast.

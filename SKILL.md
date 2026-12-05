@@ -97,7 +97,7 @@ Generic-процедуры (`table-contract.md`, `run/*`, `build/*`, `templates/
 | Часы, ходы фракций | `run/pressure.md` |
 | Игрок ушёл вбок | `run/improv.md`; он вызывает `build/scene.md` / `build/npc.md` в быстром режиме |
 | Пауза, возврат после перерыва, recap | `run/start.md` |
-| Узловой момент, уровень | `run/character.md` |
+| Узловой момент, уровень | `run/character.md` + `systems/<system>/advancement.md` |
 | Конец модуля | `run/module-end.md` |
 | Непрерывность, знание | `run/continuity.md` + `KNOWLEDGE.md` + `ref/state-files.md` |
 | Отклонение/fiat: записать или исправить | `DEVIATIONS.md` + `run/combat.md`/`run/scene.md` + `ref/state-files.md` |

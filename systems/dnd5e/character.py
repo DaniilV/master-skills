@@ -17,7 +17,10 @@ Usage:
         than applying nothing.
 
     python3 character.py levelup --class fighter --from 1 --to 2 \\
-        --hp-roll 6 --con-mod 2
+        --hp-roll 6 --con-mod 2 --hp-bonus 2
+
+    `--hp-bonus` is any per-level HP bonus (Tough, class feature, house rule),
+    for both `calc` and `levelup`.
 
     python3 character.py xp --level 1 --gained 150
         Print XP total and whether level-up threshold is reached.
@@ -213,6 +216,7 @@ def do_calc(args: list[str]):
     proficient = parse_proficient(args)  # list of stat names + skill names
     race = args[args.index("--race") + 1] if "--race" in args else ""
     subrace = args[args.index("--subrace") + 1] if "--subrace" in args else ""
+    hp_bonus = int(args[args.index("--hp-bonus") + 1]) if "--hp-bonus" in args else 0
 
     # The scores passed in are the BASE array, before racial bonuses. Applying
     # them here is what makes the step verifiable: an unknown race raises
@@ -226,7 +230,7 @@ def do_calc(args: list[str]):
     prof = PROF_BONUS.get(lvl, 2)
     hd = HIT_DICE.get(cls, 8)
     con_mod = mod(scores.get("CON", 10))
-    hp = hd + con_mod  # level 1 max
+    hp = hd + con_mod + hp_bonus  # level 1 max
     save_profs = SAVE_PROFS.get(cls, [])
 
     print(f"\n{'='*50}")
@@ -255,7 +259,8 @@ def do_calc(args: list[str]):
             print(f"  {s:<6} {score:>6} {fmt(mod(score)):>5}")
 
     print(f"\n  Combat Stats:")
-    print(f"  HP (level 1): {hp}  ({hd} + CON {fmt(con_mod)})")
+    bonus_text = f" + bonus {fmt(hp_bonus)}" if hp_bonus else ""
+    print(f"  HP (level 1): {hp}  ({hd} + CON {fmt(con_mod)}{bonus_text})")
     print(f"  Hit Dice: {lvl}d{hd}")
     print(f"  Initiative: {fmt(mod(scores.get('DEX', 10)))}")
 
@@ -285,20 +290,22 @@ def do_levelup(args: list[str]):
     to_lvl = from_lvl + 1
     hp_roll = int(args[args.index("--hp-roll") + 1]) if "--hp-roll" in args else None
     con_mod_val = int(args[args.index("--con-mod") + 1]) if "--con-mod" in args else 0
+    hp_bonus = int(args[args.index("--hp-bonus") + 1]) if "--hp-bonus" in args else 0
 
     hd = HIT_DICE.get(cls, 8)
     prof_old = PROF_BONUS.get(from_lvl, 2)
     prof_new = PROF_BONUS.get(to_lvl, 2)
 
-    print(f"\n  Level Up: {cls.title()} {from_lvl} → {to_lvl}")
-    print(f"  Proficiency bonus: +{prof_old} → +{prof_new}")
+    print(f"\n  Level Up: {cls.title()} {from_lvl} -> {to_lvl}")
+    print(f"  Proficiency bonus: +{prof_old} -> +{prof_new}")
 
+    bonus_text = f" + bonus({fmt(hp_bonus)})" if hp_bonus else ""
     if hp_roll is not None:
-        hp_gained = hp_roll + con_mod_val
-        print(f"  HP gained: d{hd}({hp_roll}) + CON({fmt(con_mod_val)}) = {hp_gained}")
+        hp_gained = hp_roll + con_mod_val + hp_bonus
+        print(f"  HP gained: d{hd}({hp_roll}) + CON({fmt(con_mod_val)}){bonus_text} = {hp_gained}")
     else:
-        avg = (hd // 2 + 1) + con_mod_val
-        print(f"  HP gained (avg): {avg}  ({hd//2+1} + CON {fmt(con_mod_val)})")
+        avg = (hd // 2 + 1) + con_mod_val + hp_bonus
+        print(f"  HP gained (avg): {avg}  ({hd//2+1} + CON {fmt(con_mod_val)}){bonus_text}")
 
     print(f"  XP threshold for level {to_lvl}: {XP_THRESHOLDS.get(to_lvl, 'MAX')}")
     print()

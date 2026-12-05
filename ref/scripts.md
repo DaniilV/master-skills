@@ -105,11 +105,13 @@ python systems\dnd5e\xp.py calc --level 3 --players 2 --monsters "goblin:1/4:3,o
 python systems\dnd5e\xp.py award --campaign <кампания> --characters "Мира" --monsters "goblin:1/4:3"
 python systems\dnd5e\xp.py check --campaign <кампания>
 
-python systems\dnd5e\character.py calc --class fighter --level 1 STR=15 DEX=10 CON=14 INT=9 WIS=11 CHA=13
-python systems\dnd5e\character.py levelup --class fighter --from 1 --hp-roll 7 --con-mod 2
+python systems\dnd5e\character.py calc --class fighter --level 1 STR=15 DEX=10 CON=14 INT=9 WIS=11 CHA=13 --hp-bonus 2
+python systems\dnd5e\character.py levelup --class fighter --from 1 --hp-roll 7 --con-mod 2 --hp-bonus 2
 python systems\dnd5e\lookup.py spell "fireball"
 python systems\dnd5e\lookup.py monster "goblin"
 ```
+
+`--hp-bonus` — пер-уровневый бонус HP (Tough, классовая особенность, домашнее правило). Не хардкодь фиксированное HP в `SESSION-ZERO`: сначала формула/скрипт. Полная процедура — `systems/dnd5e/advancement.md`.
 
 `xp.py -h`, `tracker.py -h`, `calendar.py -h`, `campaign_search.py -h` — полные команды. `dice`, `combat`, `character`, `lookup` не поддерживают `-h`; синтаксис — здесь и в `systems\dnd5e\system.md`.
 

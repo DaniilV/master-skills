@@ -1,6 +1,8 @@
 # <Name>
 **Player:** <player>  **Campaign:** <campaign>  **Last Updated:** <date>
 
+> Схема ниже — d20-ориентированный пример. Для других систем сохраняй смысл разделов, а поля и механику бери из `systems/<system>/system.md` → `## Runtime Hooks`.
+
 ## Identity
 - **Race:** | **Class:** | **Level:** | **Background:**
 - **Alignment:** | **XP:** / <next level threshold>
@@ -41,18 +43,19 @@
 
 *Base scores: по методу системы. D&D 5e по умолчанию — 6 × 4d6kh3 (отбросить меньший) или point buy; игрок сам распределяет значения. Переброс — только всего набора. Расовые бонусы применяет скрипт.*
 
-## Combat Stats
-- **HP:** current / max | **Temp HP:** 0
-- **AC:** | **Initiative:** | **Speed:**
-- **Hit Dice:** Xd[Y] (remaining: X)
-- **Death Saves:** Successes: 0 | Failures: 0
+## Health, Defense & Conditions
+- **Health (HP):** current / max | **Temp:** 0
+- **Defense (AC):** | **Initiative:** | **Speed:**
+- **Hit Dice / recovery:** Xd[Y] (remaining: X)
+- **Defeat track:** Successes: 0 | Failures: 0
+- **Conditions:** —
 
 ## Resources
 - **Fate (Судьба):** <remaining> / <per module; default 1>
-- **Lucky (Везучий):** <remaining> / 3 per long rest (if applicable)
+- **System luck / bonus resource:** <remaining> / <per system> (if applicable)
 - **Other:**
 
-## Saving Throws
+## Saves / Resistances
 | STR | DEX | CON | INT | WIS | CHA |
 |-----|-----|-----|-----|-----|-----|
 | +X | +X | +X | +X | +X | +X |
@@ -86,12 +89,12 @@
 |------|-------------|--------|------|-------|
 | | | | | |
 
-## Spell Slots (if applicable)
+## Resources (slots / power points / etc.)
 | Level | Total | Used |
 |-------|-------|------|
 | 1st | | |
 
-## Spellbook / Known Spells
+## Spells / Powers
 
 > 2–3 lines per spell: what it does, range/target, save/attack, duration. Group by level.
 
@@ -103,7 +106,7 @@
 
 - **<Spell>** — <what it does; range/target; save/attack; duration>.
 
-## Prepared Spells
+## Prepared Spells / Loaded
 
 > Currently prepared. Same 2–3 line descriptions. Group by level.
 

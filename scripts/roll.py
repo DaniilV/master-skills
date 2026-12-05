@@ -39,7 +39,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from dice import parse_notation, roll_dice, d20_verdict, _dc_verdict, format_modifier  # noqa: E402
 from utf8io import read_text  # noqa: E402
 
-HEADER = "| # | Сцена | Кто | Проверка | DC | d20 | Мод | Итог | Результат | Скрытый |\n"
+HEADER = "| # | Сцена | Кто | Проверка | Сложность | Бросок | Мод | Итог | Результат | Скрытый |\n"
 DASH = "—"
 
 

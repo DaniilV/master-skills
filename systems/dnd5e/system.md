@@ -4,6 +4,38 @@ Read this file when mechanics are needed — combat, character, rules questions.
 
 ---
 
+## Runtime Hooks
+
+> Generic procedures call these hooks. D&D 5e specifics live here, not in
+> `run/*`. The `2014`/`2024` differences are noted where they matter.
+
+| Hook | D&D 5e |
+|---|---|
+| `resolution` | d20 + ability modifier + proficiency (if proficient) vs DC, AC or save DC. |
+| `modifiers` | Advantage/disadvantage = roll 2d20, keep the higher/lower. Bonuses and penalties stack per 5e. |
+| `critical` | Natural 20 on an attack = critical hit: roll damage dice twice, add modifiers once. Dice that are part of the attack's damage are doubled; separate riders are doubled only if their rule says so. |
+| `fumble` | None. Natural 1 on an attack = automatic miss. No equipment damage or critical fumble unless the table records it as a house rule. |
+| `initiative` | d20 + DEX modifier; highest first. |
+| `defense` | AC = 10 + DEX (if unarmored) + armor/shield; attacks target AC. |
+| `health` | HP; damage reduces HP; temporary HP is tracked separately. |
+| `defeat` | 0 HP = unconscious; death saves 3 successes/failures; death by player choice or after 3 failures. |
+| `conditions` | **2014:** exhaustion 1 = disadvantage on ability checks. **2024:** exhaustion 1 = −2 to d20 tests and −5 ft speed per level. Other conditions per the Conditions table. |
+| `morale` | Optional table rule: when the leader falls, half the group is down, or the group is bloodied, roll d20 + morale modifier vs DC 10–15; failure = retreat or surrender. No morale stat = no automatic retreat. |
+| `surprise` | Determine before initiative. A surprised creature cannot move, act or react on its first turn. Do not give a free attack before initiative and then a normal turn in round 1. |
+| `auto_detection` | Passive Perception/Investigation = 10 + modifier (+5 with advantage, −5 with disadvantage). |
+| `rest` | Short rest 1 hour (spend Hit Dice); long rest 8 hours (HP, Hit Dice, slots, exhaustion −1). 2024: all Hit Dice on a long rest. |
+| `resources` | Spell slots, Hit Dice, class resources, Inspiration; module resources (Fate/Luck) are set in `SESSION-ZERO.md`. |
+| `advancement` | XP thresholds or milestones; HP per level = hit die + CON + per-level feats (Tough +2). Use `character.py levelup`. |
+| `statblock` | AC, HP, attacks, saves, skills, senses, traits, optional morale. |
+| `encounter_budget` | Solo heuristic: rounds-to-drop and damage-per-round; see `build/encounter.md`. |
+
+### Module resources in D&D 5e
+
+- **Fate («Судьба»)** — module resource, default 1 per module. The player declares it after a failed roll and before the outcome; reroll any failed d20 test, not damage.
+- **Luck («Везучий»)** — 3 points per long rest. Spend one to roll an extra d20 on your attack, check or save and take the better result; or when attacked, roll a d20 and choose whether the attack uses the enemy's result or the new one. Declare after the result, before the outcome.
+
+---
+
 ## System Versions
 
 Two ruleset versions are supported. The campaign's chosen version is recorded on the `state.md` header line as `**System Version:** <value>` and read by `paths.campaign_system_version()`.

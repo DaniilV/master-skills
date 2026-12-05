@@ -22,6 +22,7 @@
 | `TRANSCRIPT.md` | |
 | `PLAYER-MESSAGES.md` | |
 | `ROLLS.md` | |
+| `DEVIATIONS.md` | пустой журнал отклонений |
 | `DM-TRACE.md` | только если включён |
 | `CHRONICLE.md` | |
 | `<Hero>.md` | копия листа персонажа на старте модуля (`<Hero>/<Hero>.md`) |

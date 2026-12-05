@@ -43,12 +43,19 @@
 
 *Base scores: по методу системы. D&D 5e по умолчанию — 6 × 4d6kh3 (отбросить меньший) или point buy; игрок сам распределяет значения. Переброс — только всего набора. Расовые бонусы применяет скрипт.*
 
-## Health, Defense & Conditions
+## Health & Defense
 - **Health (HP):** current / max | **Temp:** 0
 - **Defense (AC):** | **Initiative:** | **Speed:**
 - **Hit Dice / recovery:** Xd[Y] (remaining: X)
 - **Defeat track:** Successes: 0 | Failures: 0
-- **Conditions:** —
+
+## Conditions
+
+> Лист — канон; `tracker.py` — миррор. Обновляй сразу после эффекта и читай перед каждым броском.
+
+| Condition | Value | Source | Until / trigger |
+|---|---|---|---|
+| — | — | — | — |
 
 ## Resources
 - **Fate (Судьба):** <remaining> / <per module; default 1>

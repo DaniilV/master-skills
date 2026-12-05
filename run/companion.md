@@ -56,4 +56,4 @@
 
 ## Возврат
 
-Вернись в `run/scene.md`, `run/combat.md` или `run/session-end.md`.
+Вернись в `run/scene.md`, `run/combat.md` или `run/continuity.md`.

@@ -14,7 +14,7 @@
 ## Character Pillar
 - **Player's sentence:** *"<the raw one-sentence answer to "what should the DM know about you?">"*
 - **Derived pillar:** <Bond / Flaw / Ideal / Goal> — <one-statement distillation>
-- **Active hooks:** <how the DM is currently using this pillar in play — update each session>
+- **Active hooks:** <how the DM is currently using this pillar in play — update as it changes>
 
 *(Leave blank if player skipped — do not invent one.)*
 
@@ -34,6 +34,11 @@
 - **AC:** | **Initiative:** | **Speed:**
 - **Hit Dice:** Xd[Y] (remaining: X)
 - **Death Saves:** Successes: 0 | Failures: 0
+
+## Resources
+- **Fate (Судьба):** <remaining> / <per module; default 1>
+- **Lucky (Везучий):** <remaining> / 3 per long rest (if applicable)
+- **Other:**
 
 ## Saving Throws
 | STR | DEX | CON | INT | WIS | CHA |

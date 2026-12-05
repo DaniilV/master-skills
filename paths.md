@@ -1,6 +1,6 @@
 # Installation paths
 
-These are defaults. After installation, edit this file so the agent knows where your data lives. Keep it short: it is loaded as an instruction on every session.
+These are defaults. After installation, edit this file so the agent knows where your data lives. Keep it short: it is loaded as an instruction on every run.
 
 - **Skill base:** the directory that contains this file and `SKILL.md`. All `build/`, `run/`, `ref/`, `scripts/`, `templates/` and `systems/` paths are relative to it.
 - **Campaign data root:** the `GM_CAMPAIGN_ROOT` environment variable. Scripts append `/campaigns` themselves. Default: `~/open-tabletop-gm`. Example: `GM_CAMPAIGN_ROOT=~/open-tabletop-gm`; on Windows: `GM_CAMPAIGN_ROOT=D:\RPG`.
@@ -8,7 +8,7 @@ These are defaults. After installation, edit this file so the agent knows where 
 - **Active campaign:** not fixed; use the character and module named by the user. If none is named, ask.
 - **Characters:** per-hero sheets live in each hero's folder (`<Campaign>/<Hero>/<Hero>.md`); there is no single global roster file.
 - **Campaign layout:** `<Hero>/<Hero>.md` + `<Hero>/<N>-<slug>/`. Older campaigns may use the framework layout: `state.md`, `world.md`, `npcs.md`, `npcs-full.md`, `session-log.md`, `characters/<Name>.md`.
-- **Source of truth:** `table-contract.md` for table rules; `ref/state-files.md` for file owners; module files (`DM-BIBLE.md`, `SESSION-PLAN.md`, `MAP.md`, `NPC-CAST.md`, `KNOWLEDGE.md`, `STATE.md`, `TRANSCRIPT.md`, `SESSION-LOG.md`) for canon.
+- **Source of truth:** `table-contract.md` for table rules; `ref/state-files.md` for file owners; module files (`DM-BIBLE.md`, `PLAN.md`, `MAP.md`, `NPC-CAST.md`, `KNOWLEDGE.md`, `STATE.md`, `TRANSCRIPT.md`, `CHRONICLE.md`) for canon. If an older module has `SESSION-PLAN.md` / `SESSION-LOG.md`, read them as legacy aliases for `PLAN.md` / `CHRONICLE.md`, do not create new ones.
 - **DM-TRACE:** optional audit log; default `off`. Per-campaign mode in the `STATE.md` header: `**DM-TRACE:** off|compact|debug`. `off` means do not create, read or update `DM-TRACE.md`.
 - **Scripts:** `<skill-base>/scripts/` and `<skill-base>/systems/dnd5e/`.
 - **Display companion:** not included. Do not call `display/`, `send.py` or `push_stats.py`.

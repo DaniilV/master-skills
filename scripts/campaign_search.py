@@ -4,13 +4,13 @@ campaign_search.py — keyword search across campaign files.
 
 Usage:
     python3 campaign_search.py -c <campaign> <keyword> [keyword2 ...]
-    python3 campaign_search.py -c <campaign> <keyword> --files state,log,archive,world,npcs
+    python3 campaign_search.py -c <campaign> <keyword> --files state,plan,chronicle,world,npcs
     python3 campaign_search.py -c <campaign> <keyword> -C 4   # context lines (default 3)
 
 Examples:
     python3 scripts/campaign_search.py -c my-campaign Lasswater
-    python3 scripts/campaign_search.py -c my-campaign "Vael letter" --files log,archive
-    python3 scripts/campaign_search.py -c my-campaign VARETH Kel
+    python3 scripts/campaign_search.py -c my-campaign "Vael letter" --files plan,chronicle
+    python3 scripts/campaign_search.py -c my-campaign "Vael letter" --files log,archive  # legacy campaigns
 
 Returns: file name, nearest section heading, and matching lines with context.
 Case-insensitive. Multiple keywords = AND (all must appear within the same block).
@@ -28,6 +28,8 @@ CAMPAIGNS_DIR = str(_campaigns_dir())
 
 FILE_MAP = {
     "state":   "state.md",
+    "plan":    "PLAN.md",
+    "chronicle":"CHRONICLE.md",
     "log":     "session-log.md",
     "archive": "session-log-archive.md",
     "world":   "world.md",
@@ -35,7 +37,7 @@ FILE_MAP = {
     "npcs":    "npcs.md",
     "npcsfull":"npcs-full.md",
 }
-DEFAULT_FILES = ["state", "log", "archive", "world", "npcs"]
+DEFAULT_FILES = ["state", "plan", "chronicle", "log", "archive", "world", "npcs"]
 
 
 def find_section_heading(lines, match_idx):

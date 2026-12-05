@@ -93,7 +93,7 @@
 - **Secret:**
 
 ### Clue Trail
-- **Clue 1 (surface):** <findable without any roll — available from session 1>
+- **Clue 1 (surface):** <findable without any roll — available from scene 1>
 - **Clue 2 (investigation):** <requires deliberate inquiry or a skill check>
 - **Clue 3 (deep):** <only accessible after significant progress>
 - **Red herring:** <a plausible false lead>

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-tracker.py — session-state tracker for conditions, concentration, effects, and death saves
+tracker.py — runtime tracker for conditions, concentration, effects, and death saves
 
 Stores state per-campaign. Outputs formatted status to terminal and pushes
 condition updates to the display companion sidebar (via push_stats.py).

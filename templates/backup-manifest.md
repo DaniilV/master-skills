@@ -1,8 +1,8 @@
-# MANIFEST — <модуль> / <снимок>
+# MANIFEST — <модуль> / original
 
 - **Дата:** <YYYY-MM-DD>
 - **Версия модуля:** <версия или дата>
-- **Тип:** original / session-NN-start
+- **Тип:** original (единственный снимок — начало модуля)
 - **Система:** <system> <version>
 
 ## Файлы
@@ -12,7 +12,7 @@
 | `DM-BIBLE.md` | |
 | `PLAYER-BRIEF.md` | |
 | `SESSION-ZERO.md` | |
-| `SESSION-PLAN.md` | |
+| `PLAN.md` | |
 | `MAP.md` | |
 | `CLUE-MAP.md` | |
 | `NPC-CAST.md` | |
@@ -23,8 +23,9 @@
 | `PLAYER-MESSAGES.md` | |
 | `ROLLS.md` | |
 | `DM-TRACE.md` | только если включён |
-| `SESSION-LOG.md` | |
+| `CHRONICLE.md` | |
 | `<Hero>.md` | копия листа персонажа на старте модуля (`<Hero>/<Hero>.md`) |
 
 > `_backup` не копировать в себя.
+> Промежуточных снимков нет: только `original`.
 > Лист персонажа обязателен: без него откат оставит лут, слоты и травмы, полученные во время игры.

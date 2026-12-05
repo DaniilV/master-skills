@@ -2,7 +2,7 @@
 
 Набор мастерских инструкций для соло-игры в **D&D 5e** с агентом: OpenCode, Claude Code или любым другим LLM-агентом, который умеет читать Markdown и запускать Python.
 
-Один зарегистрированный скилл-роутер, узкие процедуры для подготовки и ведения, общие справки и локальные скрипты для механики. Кампания хранится в обычных Markdown-файлах и переживает сессии.
+Один зарегистрированный скилл-роутер, узкие процедуры для подготовки и ведения, общие справки и локальные скрипты для механики. Кампания хранится в обычных Markdown-файлах и продолжается между сообщениями.
 
 > **Происхождение.** Проект — производная от [open-tabletop-gm](https://github.com/Bobby-Gray/open-tabletop-gm) (v0.18.0, commit `9d5acb6`). Оттуда взяты `systems/` и `scripts/`; нарративные процедуры переработаны под этот набор. Если нужны другие системы, display-компаньон или исходная архитектура — смотрите upstream.
 
@@ -15,7 +15,7 @@ master-skills/
   SKILL.md                 # вход: инварианты и роутер «ситуация → файл»
   table-contract.md        # правила стола: ввод, броски, логи, файлы
   paths.md                 # пути установки и данных (отредактируйте под себя)
-  build/                   # конструкторы: модуль, сессия, сцена, НПЦ, фракция, тайна...
+  build/                   # конструкторы: модуль, сцена, НПЦ, фракция, тайна...
   run/                     # циклы за столом: старт, сцена, агентность, социалка, бой...
   ref/                     # справки: скрипты, состояние, голос
   scripts/                 # dice, roll, combat, tracker, calendar, search
@@ -131,7 +131,7 @@ OpenCode найдёт `SKILL.md` автоматически. Чтобы аген
 
 **Глобальная установка.** Скопируйте папку в `~/.config/opencode/skills/master-skills` (Windows: `%USERPROFILE%\.config\opencode\skills\master-skills`) и добавьте `instructions` с абсолютным путём в глобальный `opencode.json`.
 
-После подключения начните новую сессию. Скилл появится в списке как **Master Skills**; его можно вызвать явно через `@master-skills`.
+После подключения начните новый диалог. Скилл появится в списке как **Master Skills**; его можно вызвать явно через `@master-skills`.
 
 ### 3. Настройте пути и данные
 
@@ -165,7 +165,7 @@ export GM_CAMPAIGN_ROOT=~/open-tabletop-gm
     <Campaign>/
       <Hero>/
         <Hero>.md            # лист персонажа
-        <N>-<slug>/          # модуль: DM-BIBLE, STATE, SESSION-PLAN, ROLLS...
+        <N>-<slug>/          # модуль: DM-BIBLE, STATE, PLAN, CHRONICLE, ROLLS...
 ```
 
 Старые кампании могут использовать фреймворк-раскладку: `state.md`, `world.md`, `npcs.md`, `npcs-full.md`, `session-log.md`, `characters/<Name>.md`.
@@ -189,7 +189,7 @@ python systems/dnd5e/lookup.py spell "fireball"
 
 ## Быстрый старт: создать и запустить модуль
 
-После установки скилла и настройки `GM_CAMPAIGN_ROOT` начните новую сессию и вызовите скилл:
+После установки скилла и настройки `GM_CAMPAIGN_ROOT` начните новый диалог и вызовите скилл:
 
 ```text
 @master-skills
@@ -219,16 +219,16 @@ python systems/dnd5e/lookup.py spell "fireball"
 Кампания: Серебряный Предел. Герой: Ронан.
 Идея: закрытый шахтёрский скит, пропавшая серебряная жила, конфликт с горной компанией.
 Тон: тёмное фэнтези, расследование и социальные сцены важнее боёв.
-Уровень: 5. Ограничение: 3–4 сессии.
+Уровень: 5. Ограничение: 3–4 узла.
 ```
 
-Агент задаст вопросы сессион-зеро — тон, жёсткость, броски, темп и режим `DM-TRACE` — и создаст модуль:
+Агент задаст вопросы настройки стола — тон, жёсткость, броски, темп, число «Судьбы» на модуль и режим `DM-TRACE` — и создаст модуль:
 
 ```text
 <GM_CAMPAIGN_ROOT>/campaigns/<Campaign>/<Hero>/<N>-<slug>/
 ```
 
-Файлы `DM-BIBLE.md`, `STATE.md`, `SESSION-PLAN.md`, `KNOWLEDGE.md`, `ROLLS.md` и остальные создаются по шаблонам. Вручную готовить их не нужно.
+Файлы `DM-BIBLE.md`, `STATE.md`, `PLAN.md`, `CHRONICLE.md`, `KNOWLEDGE.md`, `ROLLS.md` и остальные создаются по шаблонам. Вручную готовить их не нужно.
 
 ### 3. Начните игру
 
@@ -238,13 +238,15 @@ python systems/dnd5e/lookup.py spell "fireball"
 
 Дальше пишите, что делает герой. Агент ведёт сцену, проверяет, что герой знает, и не играет за него. Броски идут через `scripts/roll.py` и пишутся в `ROLLS.md`.
 
-### 4. Завершите сессию
+### 4. Сделайте паузу или вернитесь
+
+Отдельный обряд «конца игры» не нужен: `STATE.md`, `CHRONICLE.md`, `ROLLS.md` и лист персонажа обновляются по ходу сцены. Когда вернётесь, напишите:
 
 ```text
-@master-skills Завершаем сессию.
+@master-skills Продолжаем модуль. Дай recap.
 ```
 
-Агент обновит `STATE.md`, `SESSION-LOG.md`, `ROLLS.md` и лист персонажа, а `KNOWLEDGE.md` — если были значимые факты. Затем даст recap и спросит, что дальше. Чтобы продолжить, снова вызовите `@master-skills` и скажите «Продолжаем модуль».
+Агент сверит логи, допишет недостающие строки хроники и даст recap в трёх пунктах: что изменилось, что потеряно, что открыто. Если модуль закончен — `@master-skills Завершаем модуль.`
 
 ## Скрипты
 
@@ -328,7 +330,7 @@ export GM_CAMPAIGN_ROOT=~/open-tabletop-gm   # bash
 setx GM_CAMPAIGN_ROOT "D:\RPG"               # Windows, persistent
 ```
 
-Start a new session and invoke the skill as `@master-skills`.
+Start a new conversation and invoke the skill as `@master-skills`.
 
 ### Requirements
 
@@ -357,7 +359,7 @@ It is generated from upstream sources, not committed, and requires internet acce
 
 ### Create and run a module
 
-After the skill is connected and `GM_CAMPAIGN_ROOT` is set, start a new session and invoke `@master-skills`.
+After the skill is connected and `GM_CAMPAIGN_ROOT` is set, start a new conversation and invoke `@master-skills`.
 
 1. Create a hero if needed:
 
@@ -374,10 +376,10 @@ After the skill is connected and `GM_CAMPAIGN_ROOT` is set, start a new session 
    Campaign: Silver Reach. Hero: Ronan.
    Idea: a sealed mining settlement, a missing silver vein, a conflict with a mining company.
    Tone: dark fantasy, investigation and social scenes over combat.
-   Level 5. Limit: 3–4 sessions.
+   Level 5. Limit: 3–4 nodes.
    ```
 
-   The skill asks session-zero questions (tone, lethality, rolls, pacing, `DM-TRACE` mode) and writes the module to:
+   The skill asks setup questions (tone, lethality, rolls, pacing, number of “Fate” uses per module, `DM-TRACE` mode) and writes the module to:
 
    ```text
    <GM_CAMPAIGN_ROOT>/campaigns/<Campaign>/<Hero>/<N>-<slug>/
@@ -389,11 +391,13 @@ After the skill is connected and `GM_CAMPAIGN_ROOT` is set, start a new session 
    @master-skills Start the module. Give me the opening.
    ```
 
-4. End the session:
+4. Pause or return:
 
    ```text
-   @master-skills End the session.
+   @master-skills We continue the module. Give me a recap.
    ```
+
+   There is no separate end-of-play step: `STATE.md`, `CHRONICLE.md`, `ROLLS.md` and the character sheet are updated as play goes. On return the skill audits the logs, fills missing chronicle lines and gives a three-point recap. When the module is over: `@master-skills Close the module.`
 
 The skill creates and updates the campaign files; you do not need to prepare them by hand.
 

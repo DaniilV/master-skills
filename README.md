@@ -206,7 +206,7 @@ python systems/dnd5e/lookup.py spell "fireball"
 Коротко: бывший наёмник, упрямый, боится потерять контроль.
 ```
 
-Агент задаст вопросы по персонажу и сохранит лист:
+Агент задаст вопросы по персонажу: концепция, внешность, личность, снаряжение и каждый стартовый выбор. Сначала предложит варианты, затем даст вписать своё; лист сохраняется только после подтверждения. Путь к листу:
 
 ```text
 <GM_CAMPAIGN_ROOT>/campaigns/<Campaign>/<Hero>/<Hero>.md
@@ -368,6 +368,8 @@ After the skill is connected and `GM_CAMPAIGN_ROOT` is set, start a new conversa
    Campaign: Silver Reach.
    Name: Ronan. Half-elf paladin, level 5.
    ```
+
+   The skill asks about concept, appearance, personality, equipment, and each starting choice. It offers options first and always allows your own version; the sheet is written only after you confirm.
 
 2. Create a module:
 

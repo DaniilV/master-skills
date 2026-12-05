@@ -5,16 +5,28 @@
 - **Race:** | **Class:** | **Level:** | **Background:**
 - **Alignment:** | **XP:** / <next level threshold>
 
+## Appearance
+- **Player's description:** <the player's own words; keep them, do not rewrite>
+- **Source:** player | player approved a DM option | delegated to DM | skipped — leave blank
+
 ## Starting Choices
 - **Race / Class / Background:**
 - **Skills:**
 - **Domain / Subclass:**
 - **Starting Equipment:**
+- **Confirmed with player:** <yes — date; list any choices the player delegated>
 
-## Character Pillar
+## Personality
 - **Player's sentence:** *"<the raw one-sentence answer to "what should the DM know about you?">"*
-- **Derived pillar:** <Bond / Flaw / Ideal / Goal> — <one-statement distillation>
-- **Active hooks:** <how the DM is currently using this pillar in play — update as it changes>
+- **Ideal:**
+- **Bond:**
+- **Flaw:**
+- **Fear:**
+- **Line not crossed:**
+- **Hope:**
+- **Mannerism / voice:**
+- **Source:** player | player approved a DM option | delegated to DM | skipped — leave blank
+- **Active hooks:** <how the DM is currently using this in play — update as it changes>
 
 *(Leave blank if player skipped — do not invent one.)*
 

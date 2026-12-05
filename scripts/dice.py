@@ -36,6 +36,7 @@ Options:
 Output (unless --silent):
     Rolls: [x, x, x]  →  Total: N
     For advantage/disadvantage, shows both rolls and which was taken.
+    If both are requested, they cancel and a single roll is made.
 """
 
 import re
@@ -123,6 +124,16 @@ NATURAL_RULES = {
     "cwn": "save_auto",
 }
 
+# How a critical hit changes damage, by system. `dice` doubles the damage
+# dice and keeps the modifier once; `total` doubles the final damage; `none`
+# means the system has no simple critical-damage multiplier.
+CRIT_MODES = {
+    "dnd5e": "dice",
+    "pf2e": "total",
+    "cwn": "none",
+    "brp": "none",
+}
+
 
 def d20_verdict(natural: int, total: int, vs: str = "", dc=None,
                 system: str = "dnd5e") -> str:
@@ -193,7 +204,11 @@ def run(notation: str, silent: bool = False, vs: str = "", dc=None,
     num_dice, die_size, modifier, keep_mode, keep_count, adv, dis = parse_notation(notation)
     single_d20 = num_dice == 1 and die_size == 20
 
-    # Advantage / disadvantage (only meaningful for single d20)
+    # Advantage / disadvantage (only meaningful for single d20).
+    # In D&D-style d20 systems having both cancels them: roll once.
+    if adv and dis:
+        adv = dis = False
+
     if adv or dis:
         roll_a = roll_dice(num_dice, die_size)
         roll_b = roll_dice(num_dice, die_size)

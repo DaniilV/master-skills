@@ -20,5 +20,8 @@ jobs:
       - name: Dice smoke test
         run: python scripts/dice.py d20+5 --silent
 
+      - name: Roll unit tests
+        run: python -m unittest discover -s tests -v
+
       - name: XP smoke test
         run: python systems/dnd5e/xp.py calc --level 3 --players 2 --monsters "goblin:1/4:3"

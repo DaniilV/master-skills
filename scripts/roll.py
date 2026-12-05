@@ -8,7 +8,8 @@ ROLLS.md, so a roll cannot happen without a log row.
 Usage:
     python3 roll.py roll --log <ROLLS.md> --scene "<сцена>" --who "<кто>"
                          --check "<что>" [--notation d20+8] [--vs check|save|attack]
-                         [--dc N] [--dmg 1d8+8] [--secret] [--system dnd5e]
+                         [--dc N] [--dmg 1d8+8] [--note "причина"]
+                         [--crit auto|dice|total|none] [--secret] [--system dnd5e]
 
     python3 roll.py init --log <ROLLS.md> --scene "<сцена>"
                          --combatants "Геук:1,Тобин:1,Гальт:3"
@@ -36,7 +37,14 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from dice import parse_notation, roll_dice, d20_verdict, _dc_verdict, format_modifier  # noqa: E402
+from dice import (  # noqa: E402
+    CRIT_MODES,
+    parse_notation,
+    roll_dice,
+    d20_verdict,
+    _dc_verdict,
+    format_modifier,
+)
 from utf8io import read_text  # noqa: E402
 
 HEADER = "| # | Сцена | Кто | Проверка | Сложность | Бросок | Мод | Итог | Результат | Скрытый |\n"
@@ -85,29 +93,86 @@ def _result_label(verdict: str) -> str:
 
 def _roll(notation: str, vs: str, dc, system: str):
     num, size, mod, keep_mode, keep_count, adv, dis = parse_notation(notation)
-    a = roll_dice(num, size)
-    b = roll_dice(num, size) if (adv or dis) else None
-    total_a = _kept(a, keep_mode, keep_count)
-    total_b = _kept(b, keep_mode, keep_count) if b else None
-    if b is not None:
-        use_adv = adv and not dis
-        total = max(total_a, total_b) if use_adv else min(total_a, total_b)
+
+    mode = "normal"
+    b = None
+    if adv and dis:
+        # D&D-style d20 systems cancel advantage and disadvantage: roll once.
+        mode = "cancel"
+        a = roll_dice(num, size)
+        total = _kept(a, keep_mode, keep_count)
+        kept_rolls = a
+    elif adv or dis:
+        mode = "advantage" if adv else "disadvantage"
+        a = roll_dice(num, size)
+        b = roll_dice(num, size)
+        total_a = _kept(a, keep_mode, keep_count)
+        total_b = _kept(b, keep_mode, keep_count)
+        if adv:
+            total = max(total_a, total_b)
+        else:
+            total = min(total_a, total_b)
         kept_rolls = a if total == total_a else b
     else:
-        total = total_a
+        a = roll_dice(num, size)
+        total = _kept(a, keep_mode, keep_count)
         kept_rolls = a
+
     natural = None
     if num == 1 and size == 20:
         if b is not None:
-            natural = max(a[0], b[0]) if (adv and not dis) else min(a[0], b[0])
+            natural = max(a[0], b[0]) if adv else min(a[0], b[0])
         else:
             natural = a[0]
     total += mod
     verdict = d20_verdict(natural, total, vs, dc, system) if natural is not None else _dc_verdict(total, dc)
     return {
         "a": a, "b": b, "kept": kept_rolls, "natural": natural,
-        "mod": mod, "total": total, "verdict": verdict,
+        "mod": mod, "total": total, "verdict": verdict, "mode": mode,
     }
+
+
+def _roll_cell(r: dict) -> str:
+    if r["mode"] == "advantage":
+        return f"{r['a'][0]}/{r['b'][0]} (преим.)"
+    if r["mode"] == "disadvantage":
+        return f"{r['a'][0]}/{r['b'][0]} (помеха)"
+    if r["mode"] == "cancel":
+        return f"{r['a'][0]} (взаимно)"
+    if not r["kept"]:
+        return DASH
+    return ",".join(str(x) for x in r["kept"])
+
+
+def _sanitize_note(note: str) -> str:
+    return " ".join(note.replace("|", "/").split())
+
+
+def _note_suffix(note: str) -> str:
+    note = _sanitize_note(note)
+    return f" [{note}]" if note else ""
+
+
+def _double_dice(notation: str) -> str:
+    num, size, mod, keep_mode, keep_count, adv, dis = parse_notation(notation)
+    out = f"{num * 2}d{size}"
+    if keep_mode:
+        out += f"{keep_mode}{keep_count}"
+    if mod:
+        out += f"{mod:+d}"
+    return out
+
+
+def _crit_mode(args, label: str) -> str | None:
+    if args.crit == "none":
+        return None
+    if args.crit in ("dice", "total"):
+        return args.crit
+    # auto / None: only on a critical attack, and only if the system has one.
+    if label != "крит" or getattr(args, "vs", "") != "attack":
+        return None
+    mode = CRIT_MODES.get(args.system, "none")
+    return None if mode == "none" else mode
 
 
 def _row(idx: int, scene: str, who: str, check: str, dc, d20: str, mod: str, total, result: str, secret: bool) -> str:
@@ -133,21 +198,40 @@ def _parse_combatants(raw: str) -> list[dict]:
 def cmd_roll(args) -> int:
     r = _roll(args.notation, args.vs, args.dc, args.system)
     label = _result_label(r["verdict"])
-    d20_cell = ",".join(str(x) for x in r["kept"]) if r["kept"] else DASH
+    d20_cell = _roll_cell(r)
     mod_cell = f"{r['mod']:+d}" if r["mod"] else "0"
+    check = args.check + _note_suffix(args.note)
     idx = _next_index(read_text(args.log) if args.log.exists() else "")
-    rows = [_row(idx, args.scene, args.who, args.check, args.dc if args.dc is not None else DASH,
+    rows = [_row(idx, args.scene, args.who, check, args.dc if args.dc is not None else DASH,
                  d20_cell, mod_cell, r["total"], label or r["verdict"].strip(), args.secret)]
     line = (f"d20 {d20_cell}{format_modifier(r['mod'])} = {r['total']}"
             f"{r['verdict'] or ''}")
+
+    crit = _crit_mode(args, label)
     if args.dmg and label in ("попадание", "крит"):
-        dmg = _roll(args.dmg, "", None, args.system)
-        rows.append(_row(idx + 1, args.scene, args.who, f"Урон: {args.check}", DASH,
-                         DASH, DASH, dmg["total"], args.dmg, args.secret))
-        line += f"; урон {args.dmg} = {dmg['total']}"
+        dmg_check = f"Урон: {args.check}" + _note_suffix(args.note)
+        if crit == "dice":
+            dmg_notation = _double_dice(args.dmg)
+            dmg = _roll(dmg_notation, "", None, args.system)
+            dmg_total = dmg["total"]
+            dmg_formula = dmg_notation
+            dmg_check += " [крит]"
+        elif crit == "total":
+            dmg = _roll(args.dmg, "", None, args.system)
+            dmg_total = dmg["total"] * 2
+            dmg_formula = f"{args.dmg} ×2"
+            dmg_check += " [крит]"
+        else:
+            dmg = _roll(args.dmg, "", None, args.system)
+            dmg_total = dmg["total"]
+            dmg_formula = args.dmg
+        rows.append(_row(idx + 1, args.scene, args.who, dmg_check, DASH,
+                         DASH, DASH, dmg_total, dmg_formula, args.secret))
+        line += f"; урон {dmg_formula} = {dmg_total}"
+
     _append_rows(args.log, rows)
     prefix = "[secret] " if args.secret else ""
-    print(f"{prefix}{args.who} — {args.check}: {line}")
+    print(f"{prefix}{args.who} — {check}: {line}")
     return 0
 
 
@@ -191,6 +275,9 @@ def main(argv=None) -> int:
     r.add_argument("--vs", choices=["check", "save", "attack"], default="")
     r.add_argument("--dc", type=int, default=None)
     r.add_argument("--dmg", default="")
+    r.add_argument("--note", default="", help="reason for adv/dis or condition, e.g. 'истощение 1'")
+    r.add_argument("--crit", nargs="?", const="auto", choices=["auto", "dice", "total", "none"],
+                   default=None, help="critical damage mode; default: auto by system")
     r.add_argument("--secret", action="store_true")
     r.add_argument("--system", default="dnd5e")
     r.set_defaults(func=cmd_roll)

@@ -9,11 +9,15 @@
 ## Броски и ROLLS — обязательный путь
 
 ```text
-python scripts\roll.py roll --log "<модуль>\ROLLS.md" --scene "<сцена>" --who "<кто>" --check "<что>" [--notation d20+8] [--vs attack|save|check] [--dc N] [--dmg 1d8+8] [--secret]
+python scripts\roll.py roll --log "<модуль>\ROLLS.md" --scene "<сцена>" --who "<кто>" --check "<что>" [--notation d20+8] [--vs attack|save|check] [--dc N] [--dmg 1d8+8] [--note "истощение 1"] [--crit auto|dice|total|none] [--secret]
 python scripts\roll.py init --log "<модуль>\ROLLS.md" --scene "<сцена>" --combatants "Геук:1,Тобин:1,Гальт:3"
 ```
 
 `roll.py` бросает через `dice.py` и **сразу пишет строку в `ROLLS.md`**. Это единственный разрешённый путь для броска за столом: нет вызова — нет результата. `--dmg` добавляет строку урона при попадании/крите. `init` бросает инициативу каждому и печатает порядок.
+
+Преимущество/помеха пишутся в колонку «Бросок» обоими числами и режимом: `20/7 (помеха)`, `18/4 (преим.)`; взаимное погашение — `12 (взаимно)`. Причина (`--note "истощение 1"`) добавляется к проверке: `Скрытность [истощение 1]`.
+
+`--crit` задаёт режим критического урона: `dice` — удвоить кости (5e), `total` — удвоить итог (PF2e), `none` — без крита. Без флага режим берётся из системы (`dnd5e → dice`, `pf2e → total`, `cwn/brp → none`); срабатывает только на критическом результате атаки. Явный `--crit dice|total` форсирует крит на попавшей атаке.
 
 `roll.py` — d20-first. Для не-d20 систем передавай `--notation` с кубиками системы и `--dc` как порог; `--vs attack|save|check` и авто-крит — d20-специфичные. Порядок инициативы для не-d20 систем бери из `systems/<system>/system.md` → `initiative`.
 
@@ -21,6 +25,7 @@ python scripts\roll.py init --log "<модуль>\ROLLS.md" --scene "<сцена
 
 ```text
 Геук — Атака мечом: d20 18 + 8 = 26  vs AC 18 — HIT; урон 1d8+8 = 9
+Мунзир — Скрытность: d20 20/7 (помеха) + 2 = 9  vs DC 12 — FAILURE
 [init] 1. Геук 21; 2. Гальт 7; 3. Тобин 2
 ```
 
@@ -37,6 +42,7 @@ python scripts\dice.py <нотация> [--silent] [--vs check|save|attack] [--d
 | `python scripts\dice.py d20+5` | d20 + 5 |
 | `python scripts\dice.py d20 adv` | преимущество |
 | `python scripts\dice.py d20+3 dis` | помеха с +3 |
+| `python scripts\dice.py d20 adv dis` | преимущество и помеха гасятся: один d20 |
 | `python scripts\dice.py 2d6+3` | 2d6 + 3 |
 | `python scripts\dice.py 4d6kh3` | генерация характеристик |
 | `python scripts\dice.py d20+5 --vs attack --dc 15` | атака против AC |

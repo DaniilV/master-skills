@@ -71,7 +71,7 @@ Generic-процедуры (`table-contract.md`, `run/*`, `build/*`, `templates/
 
 | Ситуация | Читать |
 |---|---|
-| Начало модуля или возврат после перерыва | Обязательно: `run/start.md`, `table-contract.md`, `ref/state-files.md`, `STATE.md` / `state.md`, `PLAN.md`. По необходимости: `PLAYER-BRIEF.md`, `CHRONICLE.md`, `DM-BIBLE.md`, `MAP.md`, `KNOWLEDGE.md`, `NPC-CAST.md` / `npcs-full.md` |
+| Начало модуля или возврат после перерыва | Обязательно: `run/start.md`, `table-contract.md`, `SESSION-ZERO.md`, `ref/state-files.md`, `STATE.md` / `state.md`, `PLAN.md`. По необходимости: `PLAYER-BRIEF.md`, `CHRONICLE.md`, `DM-BIBLE.md`, `MAP.md`, `KNOWLEDGE.md`, `NPC-CAST.md` / `npcs-full.md` |
 | Откат к началу модуля | `run/restore.md` |
 | Создание модуля | `build/module.md` |
 | Сборка `PLAYER-BRIEF` на старт модуля | `build/player-brief.md` |

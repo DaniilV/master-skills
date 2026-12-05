@@ -9,6 +9,7 @@ These are defaults. After installation, edit this file so the agent knows where 
 - **Characters:** per-hero sheets live in each hero's folder (`<Campaign>/<Hero>/<Hero>.md`); there is no single global roster file.
 - **Campaign layout:** `<Hero>/<Hero>.md` + `<Hero>/<N>-<slug>/`. Older campaigns may use the framework layout: `state.md`, `world.md`, `npcs.md`, `npcs-full.md`, `session-log.md`, `characters/<Name>.md`.
 - **Source of truth:** `table-contract.md` for table rules; `ref/state-files.md` for file owners; module files (`DM-BIBLE.md`, `PLAN.md`, `MAP.md`, `NPC-CAST.md`, `KNOWLEDGE.md`, `STATE.md`, `TRANSCRIPT.md`, `CHRONICLE.md`) for canon. If an older module has `SESSION-PLAN.md` / `SESSION-LOG.md`, read them as legacy aliases for `PLAN.md` / `CHRONICLE.md`, do not create new ones.
+- **PLAYER-BRIEF:** стартовая предыстория модуля, а не хроника. В ходе игры не обновляется; добытое знание — в `KNOWLEDGE.md`, события — в `CHRONICLE.md`/`TRANSCRIPT.md`.
 - **DM-TRACE:** optional audit log; default `off`. Per-campaign mode in the `STATE.md` header: `**DM-TRACE:** off|compact|debug`. `off` means do not create, read or update `DM-TRACE.md`.
 - **Scripts:** `<skill-base>/scripts/` and `<skill-base>/systems/dnd5e/`.
 - **Display companion:** not included. Do not call `display/`, `send.py` or `push_stats.py`.

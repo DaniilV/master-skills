@@ -21,7 +21,7 @@ Read this file when mechanics are needed — combat, character, rules questions.
 | `defeat` | 0 HP = unconscious; death saves 3 successes/failures; death by player choice or after 3 failures. |
 | `conditions` | **2014:** exhaustion 1 = disadvantage on ability checks. **2024:** exhaustion 1 = −2 to d20 tests and −5 ft speed per level. Other conditions per the Conditions table. |
 | `morale` | Optional table rule: when the leader falls, half the group is down, or the group is bloodied, roll d20 + morale modifier vs DC 10–15; failure = retreat or surrender. No morale stat = no automatic retreat. |
-| `surprise` | Determine before initiative. A surprised creature cannot move, act or react on its first turn. Do not give a free attack before initiative and then a normal turn in round 1. |
+| `surprise` | Determine before initiative. There is no surprise round: roll initiative for all. A surprised creature cannot move, act or react on its first turn, and cannot take reactions until that turn ends. Do not give a free attack before initiative and then a normal turn in round 1. |
 | `auto_detection` | Passive Perception/Investigation = 10 + modifier (+5 with advantage, −5 with disadvantage). |
 | `rest` | Short rest 1 hour (player chooses any number of Hit Dice, including zero; DM asks and does not auto-spend); long rest 8 hours (HP, Hit Dice, slots, exhaustion −1). 2024: all Hit Dice on a long rest. |
 | `resources` | Spell slots, Hit Dice, class resources, Inspiration; module resources (Fate/Luck) are set in `SESSION-ZERO.md`. |

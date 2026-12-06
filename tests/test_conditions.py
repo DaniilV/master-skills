@@ -12,7 +12,7 @@ class ConditionsDocsTest(unittest.TestCase):
     def test_character_sheet_has_conditions_table(self):
         text = read("templates/character-sheet.md")
         self.assertIn("## Conditions", text)
-        self.assertIn("| Condition | Value | Source | Until / trigger |", text)
+        self.assertIn("| Condition | Value | Until / trigger |", text)
         self.assertIn("канон", text)
 
     def test_generic_procedures_point_to_conditions(self):

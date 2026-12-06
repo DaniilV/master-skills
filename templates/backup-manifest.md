@@ -20,7 +20,6 @@
 | `STATE.md` | |
 | `HANDOUTS.md` | |
 | `TRANSCRIPT.md` | |
-| `PLAYER-MESSAGES.md` | |
 | `ROLLS.md` | |
 | `DEVIATIONS.md` | пустой журнал отклонений |
 | `DM-TRACE.md` | только если включён |

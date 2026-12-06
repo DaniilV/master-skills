@@ -44,8 +44,8 @@
 *Base scores: по методу системы. D&D 5e по умолчанию — 6 × 4d6kh3 (отбросить меньший) или point buy; игрок сам распределяет значения. Переброс — только всего набора. Расовые бонусы применяет скрипт.*
 
 ## Health & Defense
-- **Health (HP):** current / max | **Temp:** 0
-- **Defense (AC):** | **Initiative:** | **Speed:**
+- **Health:** current / max | **Temp:** 0
+- **Defense:** | **Initiative:** | **Speed:**
 - **Hit Dice / recovery:** Xd[Y] (remaining: X)
 - **Defeat state:** none | dying | stable | captured | dead
 - **Defeat track:** (только при `dying`) Successes: 0 | Failures: 0

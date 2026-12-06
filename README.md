@@ -289,6 +289,25 @@ python systems/dnd5e/sync_srd.py
 - Если кириллица в выводе ломается: `set PYTHONIOENCODING=utf-8` (PowerShell: `$env:PYTHONIOENCODING='utf-8'`).
 - Пути в `paths.md` можно писать в Windows-формате: `D:\RPG`.
 
+## Тесты и git-хуки
+
+Юнит-тесты:
+
+```bash
+python -m unittest discover -s tests
+```
+
+CI (`.github/workflows/smoke.yml`) запускает те же проверки на каждый push и pull request. Чтобы узнавать о падении до GitHub, включите локальные хуки один раз:
+
+```bash
+python scripts/install_hooks.py
+```
+
+- `pre-commit` — юнит-тесты перед коммитом;
+- `pre-push` — компиляция скриптов, dice smoke, юнит-тесты и XP smoke перед пушем.
+
+Обход на один раз: `git commit --no-verify` или `git push --no-verify`. Подробнее — `.githooks/README.md`.
+
 ## Лицензия и атрибуция
 
 Проект распространяется под [AGPL-3.0-or-later](LICENSE). Copyright (c) 2026 Neural Initiative LLC; изменения этого форка — под той же лицензией.

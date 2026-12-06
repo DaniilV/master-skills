@@ -1,0 +1,4 @@
+#!/bin/sh
+# Full checks before every push: same steps as the "smoke" GitHub workflow.
+# Bypass once with: git push --no-verify
+exec "$(dirname "$0")/run-checks.sh" full

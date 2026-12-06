@@ -179,6 +179,7 @@
 ## Файлы и папки
 
 - `<Hero>/<Hero>.md` — лист героя.
+- `<Hero>/SAGA.md` — память кампании между модулями: итоги, постоянные НПЦ/фракции/места, долги и открытые нити со ссылками; DM-facing, не канон.
 - `<Hero>/<N>-<slug>/` — модуль.
 - Модульные файлы: `DM-BIBLE.md`, `PLAYER-BRIEF.md`, `SESSION-ZERO.md`, `PLAN.md`, `MAP.md`, `NPC-CAST.md`, `KNOWLEDGE.md`, `STATE.md`, `HANDOUTS.md`, `TRANSCRIPT.md`, `ROLLS.md`, `DEVIATIONS.md`, `CHRONICLE.md`.
 - `README.md` в модуле не создаётся: навигация — `STATE.md`, `PLAN.md`, `CHRONICLE.md`, `ref/state-files.md`.

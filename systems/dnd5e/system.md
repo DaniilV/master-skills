@@ -181,6 +181,12 @@ At 0 HP a PC is unconscious and must roll death saves at the start of each turn 
 
 Track via `tracker.py saves <name> success/failure/stable/reset`
 
+### Defeat: capture vs dying
+
+- **`dying`:** 0 HP, roll death saves as above.
+- **`captured` / `stable`:** if the table resolves defeat as capture, the PC is stabilized as part of the capture. Do **not** roll death saves. Record `Defeat state: captured`; `Conditions`: Unconscious (stable) → Restrained. The PC wakes after 1d4 hours or at the start of the next scene. Capture is the cost, not a free save.
+- **`dead`:** only by player choice or 3 failed death saves.
+
 ---
 
 ## Conditions

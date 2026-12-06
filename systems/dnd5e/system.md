@@ -23,7 +23,7 @@ Read this file when mechanics are needed — combat, character, rules questions.
 | `morale` | Optional table rule: when the leader falls, half the group is down, or the group is bloodied, roll d20 + morale modifier vs DC 10–15; failure = retreat or surrender. No morale stat = no automatic retreat. |
 | `surprise` | Determine before initiative. A surprised creature cannot move, act or react on its first turn. Do not give a free attack before initiative and then a normal turn in round 1. |
 | `auto_detection` | Passive Perception/Investigation = 10 + modifier (+5 with advantage, −5 with disadvantage). |
-| `rest` | Short rest 1 hour (spend Hit Dice); long rest 8 hours (HP, Hit Dice, slots, exhaustion −1). 2024: all Hit Dice on a long rest. |
+| `rest` | Short rest 1 hour (player chooses any number of Hit Dice, including zero; DM asks and does not auto-spend); long rest 8 hours (HP, Hit Dice, slots, exhaustion −1). 2024: all Hit Dice on a long rest. |
 | `resources` | Spell slots, Hit Dice, class resources, Inspiration; module resources (Fate/Luck) are set in `SESSION-ZERO.md`. |
 | `advancement` | XP thresholds or milestones; see `systems/dnd5e/advancement.md` for HP formula, Hit Dice, features, ASI and `character.py levelup --hp-bonus N`. |
 | `statblock` | AC, HP, attacks, saves, skills, senses, traits, optional morale. |
@@ -157,7 +157,7 @@ python systems/dnd5e/character.py xp --level 1 --gained 150
 
 ## Rests
 
-**Short rest (1 hour):** Spend any number of Hit Dice; roll each + CON mod → recover that much HP. Second Wind and some class features recharge. Advance time: `calendar.py rest short` (timed effects count the hour down; conditions and concentration are not cleared).
+**Short rest (1 hour):** The player chooses any number of Hit Dice, including zero; the DM asks and does not auto-spend. Roll each spent die + CON mod → recover that much HP. A player may decline; zero is legal. Second Wind and some class features recharge. Advance time: `calendar.py rest short` (timed effects count the hour down; conditions and concentration are not cleared).
 
 **Long rest (8 hours):** A character must have **at least 1 HP** to gain a long rest's benefits — one at 0 HP regains nothing until they are healed or stabilise and recover. Otherwise:
 - Regain all lost HP.

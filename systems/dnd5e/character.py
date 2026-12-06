@@ -16,8 +16,13 @@ Usage:
         shown as base / race / final. An unknown race exits non-zero rather
         than applying nothing.
 
+    python3 character.py levelup --class fighter --from 1 --con-mod 2 --hp-bonus 2
+        Average HP (no --hp-roll). Use when the player chooses the fixed average.
+
     python3 character.py levelup --class fighter --from 1 --to 2 \\
         --hp-roll 6 --con-mod 2 --hp-bonus 2
+        Rolled HP (--hp-roll is the d<HD> result). Use when the player chose
+        to roll; roll the die openly through scripts/roll.py first.
 
     `--hp-bonus` is any per-level HP bonus (Tough, class feature, house rule),
     for both `calc` and `levelup`.
@@ -293,6 +298,9 @@ def do_levelup(args: list[str]):
     hp_bonus = int(args[args.index("--hp-bonus") + 1]) if "--hp-bonus" in args else 0
 
     hd = HIT_DICE.get(cls, 8)
+    if hp_roll is not None and not (1 <= hp_roll <= hd):
+        print(f"error: --hp-roll must be 1..{hd} for {cls} d{hd}", file=sys.stderr)
+        raise SystemExit(2)
     prof_old = PROF_BONUS.get(from_lvl, 2)
     prof_new = PROF_BONUS.get(to_lvl, 2)
 

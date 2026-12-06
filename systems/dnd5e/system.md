@@ -25,7 +25,7 @@ Read this file when mechanics are needed — combat, character, rules questions.
 | `auto_detection` | Passive Perception/Investigation = 10 + modifier (+5 with advantage, −5 with disadvantage). |
 | `rest` | Short rest 1 hour (player chooses any number of Hit Dice, including zero; DM asks and does not auto-spend); long rest 8 hours (HP, Hit Dice, slots, exhaustion −1). 2024: all Hit Dice on a long rest. |
 | `resources` | Spell slots, Hit Dice, class resources, Inspiration; module resources (Fate/Luck) are set in `SESSION-ZERO.md`. |
-| `advancement` | XP thresholds or milestones; see `systems/dnd5e/advancement.md` for HP formula, Hit Dice, features, ASI and `character.py levelup --hp-bonus N`. |
+| `advancement` | XP thresholds or milestones; see `systems/dnd5e/advancement.md` for the full level-up procedure: HP method (average/roll), Hit Dice, features, ASI, spells and `character.py levelup --hp-bonus N`. |
 | `statblock` | AC, HP, attacks, saves, skills, senses, traits, optional morale. |
 | `encounter_budget` | Solo heuristic: rounds-to-drop and damage-per-round; see `build/encounter.md`. |
 

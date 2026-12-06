@@ -45,6 +45,22 @@ class CharacterHpBonusTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("HP (level 1): 16", out.stdout)
 
+    def test_levelup_rejects_hp_roll_above_hit_die(self):
+        out = run_character(
+            "levelup", "--class", "barbarian", "--from", "1",
+            "--hp-roll", "13", "--con-mod", "2", "--hp-bonus", "2",
+        )
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("--hp-roll must be 1..12", out.stderr)
+
+    def test_levelup_rejects_zero_hp_roll(self):
+        out = run_character(
+            "levelup", "--class", "barbarian", "--from", "1",
+            "--hp-roll", "0", "--con-mod", "2", "--hp-bonus", "2",
+        )
+        self.assertEqual(out.returncode, 2)
+        self.assertIn("--hp-roll must be 1..12", out.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,10 @@
 import argparse
 import pathlib
+import re
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -136,6 +139,34 @@ class RollCommandTest(unittest.TestCase):
         text = self.log.read_text(encoding="utf-8")
         self.assertNotIn("[крит]", text)
         self.assertIn("| 15 |", text)
+
+    def test_parallel_appends_keep_all_rows(self):
+        def build(idx: int):
+            # Hold the lock briefly: without it both workers read the same
+            # index and one row overwrites the other.
+            time.sleep(0.03)
+            return [roll._row(idx, "test", "Hero", f"проверка {idx}", "—",
+                              "10", "+0", "10", "успех", False)]
+
+        errors = []
+
+        def worker():
+            try:
+                roll._append_rows(self.log, build)
+            except Exception as exc:  # pragma: no cover - failure path
+                errors.append(exc)
+
+        threads = [threading.Thread(target=worker) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        self.assertEqual(errors, [])
+        text = self.log.read_text(encoding="utf-8")
+        indices = sorted(int(m.group(1)) for m in re.finditer(r"^\|\s*(\d+)\s*\|", text, re.M))
+        self.assertEqual(indices, [1, 2, 3, 4])
+        self.assertFalse(self.log.with_name(self.log.name + ".lock").exists())
 
 
 if __name__ == "__main__":

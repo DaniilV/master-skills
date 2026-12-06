@@ -30,10 +30,13 @@ Output:
 """
 
 import argparse
+import contextlib
 import json
+import os
 import pathlib
 import re
 import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -56,15 +59,63 @@ def _next_index(text: str) -> int:
     return (max(nums) if nums else 0) + 1
 
 
-def _append_rows(path: pathlib.Path, rows: list[str]) -> None:
-    text = read_text(path) if path.exists() else ""
-    if not text.strip():
-        text = "# ROLLS — модуль\n\n> Все броски. Скрытые и открытые.\n\n" + HEADER + "|---|---|---|---|---|---|---|---|---|---|\n"
-    if not text.endswith("\n"):
-        text += "\n"
-    text += "\n".join(rows) + "\n"
+@contextlib.contextmanager
+def _log_lock(path: pathlib.Path, timeout: float = 10.0, stale_after: float = 60.0):
+    """Serialize ROLLS.md writes across processes.
+
+    read-modify-write without a lock loses rows when two roll.py calls overlap.
+    A sidecar lock file is portable on Windows and POSIX. A stale lock older
+    than stale_after seconds is removed so a crashed process cannot block play.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    lock_path = path.with_name(path.name + ".lock")
+    deadline = time.monotonic() + timeout
+    fd = None
+    while True:
+        try:
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode("ascii", "replace"))
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock_path.stat().st_mtime > stale_after:
+                    lock_path.unlink()
+                    continue
+            except FileNotFoundError:
+                continue
+            if time.monotonic() >= deadline:
+                raise TimeoutError(
+                    f"Не удалось получить блокировку лога {lock_path}; "
+                    "удали .lock, если процесс упал"
+                )
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        if fd is not None:
+            os.close(fd)
+        try:
+            lock_path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def _append_rows(path: pathlib.Path, rows) -> None:
+    """Append rows under a lock.
+
+    `rows` may be a list or a callable receiving the next row number. The
+    callable is evaluated inside the lock so parallel calls get distinct #.
+    """
+    with _log_lock(path):
+        text = read_text(path) if path.exists() else ""
+        if not text.strip():
+            text = "# ROLLS — модуль\n\n> Все броски. Скрытые и открытые.\n\n" + HEADER + "|---|---|---|---|---|---|---|---|---|---|\n"
+        if not text.endswith("\n"):
+            text += "\n"
+        if callable(rows):
+            rows = rows(_next_index(text))
+        text += "\n".join(rows) + "\n"
+        path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _kept(rolls: list[int], keep_mode: str | None, keep_count: int | None) -> int:
@@ -201,13 +252,11 @@ def cmd_roll(args) -> int:
     d20_cell = _roll_cell(r)
     mod_cell = f"{r['mod']:+d}" if r["mod"] else "0"
     check = args.check + _note_suffix(args.note)
-    idx = _next_index(read_text(args.log) if args.log.exists() else "")
-    rows = [_row(idx, args.scene, args.who, check, args.dc if args.dc is not None else DASH,
-                 d20_cell, mod_cell, r["total"], label or r["verdict"].strip(), args.secret)]
     line = (f"d20 {d20_cell}{format_modifier(r['mod'])} = {r['total']}"
             f"{r['verdict'] or ''}")
 
     crit = _crit_mode(args, label)
+    dmg_row = None
     if args.dmg and label in ("попадание", "крит"):
         dmg_check = f"Урон: {args.check}" + _note_suffix(args.note)
         if crit == "dice":
@@ -225,11 +274,19 @@ def cmd_roll(args) -> int:
             dmg = _roll(args.dmg, "", None, args.system)
             dmg_total = dmg["total"]
             dmg_formula = args.dmg
-        rows.append(_row(idx + 1, args.scene, args.who, dmg_check, DASH,
-                         DASH, DASH, dmg_total, dmg_formula, args.secret))
+        dmg_row = (dmg_check, dmg_total, dmg_formula)
         line += f"; урон {dmg_formula} = {dmg_total}"
 
-    _append_rows(args.log, rows)
+    def build_rows(idx: int) -> list[str]:
+        rows = [_row(idx, args.scene, args.who, check, args.dc if args.dc is not None else DASH,
+                     d20_cell, mod_cell, r["total"], label or r["verdict"].strip(), args.secret)]
+        if dmg_row is not None:
+            dmg_check, dmg_total, dmg_formula = dmg_row
+            rows.append(_row(idx + 1, args.scene, args.who, dmg_check, DASH,
+                             DASH, DASH, dmg_total, dmg_formula, args.secret))
+        return rows
+
+    _append_rows(args.log, build_rows)
     prefix = "[secret] " if args.secret else ""
     print(f"{prefix}{args.who} — {check}: {line}")
     return 0
@@ -244,18 +301,23 @@ def cmd_init(args) -> int:
     if not isinstance(combatants, list) or not combatants:
         print("error: --combatants must be a non-empty JSON array", file=sys.stderr)
         return 2
-    rolled = []
-    idx = _next_index(read_text(args.log) if args.log.exists() else "")
-    rows = []
+    entries = []
     for c in combatants:
         name = str(c.get("name", "?"))
         dex = int(c.get("dex_mod", 0))
         r = _roll(f"d20{dex:+d}", "", None, args.system)
-        rolled.append((name, r["total"]))
-        rows.append(_row(idx, args.scene, name, "Инициатива", DASH, str(r["natural"]),
-                         format_modifier(dex).strip() or "0", r["total"], "инициатива", False))
-        idx += 1
-    _append_rows(args.log, rows)
+        entries.append((name, dex, r))
+
+    def build_rows(idx: int) -> list[str]:
+        rows = []
+        for name, dex, r in entries:
+            rows.append(_row(idx, args.scene, name, "Инициатива", DASH, str(r["natural"]),
+                             format_modifier(dex).strip() or "0", r["total"], "инициатива", False))
+            idx += 1
+        return rows
+
+    _append_rows(args.log, build_rows)
+    rolled = [(name, r["total"]) for name, _dex, r in entries]
     rolled.sort(key=lambda x: x[1], reverse=True)
     order = "; ".join(f"{i}. {name} {total}" for i, (name, total) in enumerate(rolled, 1))
     print(f"[init] {order}")

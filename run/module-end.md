@@ -16,7 +16,7 @@
 
 - `DM-BIBLE.md`: правда, фракции, угрозы, финал, узловые моменты.
 - `STATE.md` / `state.md`: итоговое состояние, флаги, часы, нити; здоровье и ресурсы — в листе персонажа.
-- `KNOWLEDGE.md`: что игрок знает к финалу.
+- `KNOWLEDGE.md`: что знают НПЦ к финалу; что знает PC — из `PLAYER-BRIEF`/`CLUE-MAP → Найдено`/`TRANSCRIPT`.
 - `NPC-CAST.md` / `npcs-full.md`: кто жив, кто мёртв, кто изменился.
 - `PLAN.md` (или legacy `SESSION-PLAN.md`): что сыграно, что осталось, намерения.
 - `CHRONICLE.md` (или legacy `SESSION-LOG.md`) / `TRANSCRIPT.md`: последняя сцена.

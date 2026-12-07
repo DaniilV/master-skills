@@ -18,7 +18,7 @@ master-skills/
   build/                   # конструкторы: модуль, сцена, НПЦ, фракция, тайна...
   run/                     # циклы за столом: старт, сцена, агентность, социалка, бой...
   ref/                     # справки: скрипты, состояние, голос
-  scripts/                 # dice, roll, combat, tracker, calendar, search
+  scripts/                 # dice, roll, inventory, combat, tracker, calendar, search
   templates/               # шаблоны файлов кампании
   systems/dnd5e/           # правила, персонаж, XP, SRD lookup
   LICENSE                  # AGPL-3.0-or-later
@@ -167,6 +167,8 @@ export GM_CAMPAIGN_ROOT=~/open-tabletop-gm
     <Campaign>/
       <Hero>/
         <Hero>.md            # лист персонажа
+        SAGA.md              # память кампании между модулями
+        LEDGER.md            # журнал денег и снаряжения
         <N>-<slug>/          # модуль: DM-BIBLE, STATE, PLAN, CHRONICLE, ROLLS...
 ```
 
@@ -214,6 +216,8 @@ python systems/dnd5e/lookup.py spell "fireball"
 <GM_CAMPAIGN_ROOT>/campaigns/<Campaign>/<Hero>/<Hero>.md
 ```
 
+Рядом создаётся `<Hero>/LEDGER.md` — журнал денег и снаряжения: что получено, потрачено, потеряно, передано. Текущее состояние — блок `INVENTORY` в листе, история — в журнале; оба пишет `scripts/inventory.py`, включая мелкие траты, а в момент операции игрок видит строку `[OOC]`.
+
 ### 2. Создайте модуль
 
 ```text
@@ -238,7 +242,7 @@ python systems/dnd5e/lookup.py spell "fireball"
 @master-skills Начинаем модуль. Дай вводную.
 ```
 
-Дальше пишите, что делает герой. Агент ведёт сцену, проверяет, что герой знает, и не играет за него. Броски идут через `scripts/roll.py` и пишутся в `ROLLS.md`.
+Дальше пишите, что делает герой. Агент ведёт сцену, проверяет, что герой знает, и не играет за него. Броски идут через `scripts/roll.py` и пишутся в `ROLLS.md`; деньги и снаряжение — через `scripts/inventory.py` (блок `INVENTORY` в листе + `LEDGER.md`).
 
 ### 4. Сделайте паузу или вернитесь
 
@@ -258,13 +262,15 @@ python systems/dnd5e/lookup.py spell "fireball"
 python scripts/roll.py roll --log "<module>/ROLLS.md" --scene "<scene>" --who "<who>" --check "<what>" --dc 15
 python scripts/dice.py d20+5
 python scripts/combat.py init '<json>'
+python scripts/inventory.py money --sheet "<Hero>/<Hero>.md" --spend 5cp --comment "обед"
+python scripts/inventory.py check --sheet "<Hero>/<Hero>.md" --ledger "<Hero>/LEDGER.md"
 python scripts/tracker.py -c <campaign> status
 python scripts/calendar.py -c <campaign> now
 python systems/dnd5e/xp.py calc --level 3 --players 2 --monsters "goblin:1/4:3"
 python systems/dnd5e/lookup.py spell "fireball"
 ```
 
-`roll.py` — единственный разрешённый путь для броска за столом: он сразу пишет строку в `ROLLS.md`. Подробный синтаксис — в `ref/scripts.md`.
+`roll.py` — единственный разрешённый путь для броска за столом: он сразу пишет строку в `ROLLS.md`. `inventory.py` — единственный писатель денег и снаряжения: он обновляет блок `INVENTORY` в листе и `LEDGER.md` в одном вызове, а `check` сверяет их. Подробный синтаксис — в `ref/scripts.md`.
 
 ### SRD-датасет
 

@@ -53,6 +53,29 @@ python scripts\dice.py <нотация> [--silent] [--vs check|save|attack] [--d
 
 `dice.py` не поддерживает `--help`; синтаксис — выше. Натуральные 20/1 помечаются только там, где система даёт им значение (`--vs`).
 
+## Деньги и снаряжение — обязательный путь
+
+```text
+python scripts\inventory.py init --sheet "<Hero>\<Hero>.md" --money 3gp --item "Кольчуга|1|—|надето|"
+python scripts\inventory.py add --sheet "<Hero>\<Hero>.md" --item "Зелье лечения" --qty 2 --comment "лут"
+python scripts\inventory.py remove --sheet "<Hero>\<Hero>.md" --item "Зелье лечения" --qty 1 --comment "выпито"
+python scripts\inventory.py remove --sheet "<Hero>\<Hero>.md" --item "Wand of Secrets" --charges 1 --comment "заряд"
+python scripts\inventory.py recharge --sheet "<Hero>\<Hero>.md" --item "Wand of Secrets" --to 3 --comment "рассвет"
+python scripts\inventory.py money --sheet "<Hero>\<Hero>.md" --spend 5cp --comment "обед"
+python scripts\inventory.py money --sheet "<Hero>\<Hero>.md" --receive 2gp --comment "награда"
+python scripts\inventory.py check --sheet "<Hero>\<Hero>.md" --ledger "<Hero>\LEDGER.md" --write
+python scripts\inventory.py snapshot --sheet "<Hero>\<Hero>.md" --ledger "<Hero>\LEDGER.md"
+python scripts\inventory.py list --sheet "<Hero>\<Hero>.md"
+```
+
+`inventory.py` — единственный писатель блока `INVENTORY` в листе и `LEDGER.md`. Он обновляет оба в одном вызове: текущее состояние и историю. `check` сверяет деньги и контрольные расходники; код 1 — расхождение. `snapshot` добавляет строки открытия предметам, у которых ещё нет строки в журнале (миграция старого листа).
+
+Для денег используй `--spend`/`--receive`, а не отрицательный `--amount`: PowerShell принимает `-5cp` за флаг. Если нужен знак — `--amount=-5cp`. Без единицы сумма в меди.
+
+НПЦ: `--sheet "<модуль>\NPC-CAST.md" --npc "<Имя>" --ledger "<модуль>\NPC-LEDGER-<id>.md"`. Скрипт создаст блок `INVENTORY:npc-<id>` в карточке и отдельный журнал.
+
+Заряды — только у одного предмета; для стопки `—`. `--charges N` добавляет/тратит заряд, `--to N` ставит точное число.
+
 ## Бой
 
 ```text

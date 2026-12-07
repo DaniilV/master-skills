@@ -270,7 +270,7 @@ python systems/dnd5e/xp.py calc --level 3 --players 2 --monsters "goblin:1/4:3"
 python systems/dnd5e/lookup.py spell "fireball"
 ```
 
-`roll.py` — единственный разрешённый путь для броска за столом: он сразу пишет строку в `ROLLS.md`. `inventory.py` — единственный писатель денег и снаряжения: он обновляет блок `INVENTORY` в листе и `LEDGER.md` в одном вызове, а `check` сверяет их. Подробный синтаксис — в `ref/scripts.md`.
+`roll.py` — единственный разрешённый путь для броска за столом: он сразу пишет строку в `ROLLS.md`. `inventory.py` — единственный писатель денег и снаряжения: он обновляет блок `INVENTORY` в листе и `LEDGER.md` в одном вызове, а `check` сверяет их. `transfer` переносит предмет между героем и НПЦ, обновляя обе стороны. Подробный синтаксис — в `ref/scripts.md`.
 
 ### SRD-датасет
 

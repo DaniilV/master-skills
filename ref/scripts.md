@@ -65,12 +65,15 @@ python scripts\inventory.py money --sheet "<Hero>\<Hero>.md" --spend 5cp --comme
 python scripts\inventory.py money --sheet "<Hero>\<Hero>.md" --receive 2gp --comment "награда"
 python scripts\inventory.py check --sheet "<Hero>\<Hero>.md" --ledger "<Hero>\LEDGER.md" --write
 python scripts\inventory.py snapshot --sheet "<Hero>\<Hero>.md" --ledger "<Hero>\LEDGER.md"
+python scripts\inventory.py transfer --from-sheet "<Hero>\<Hero>.md" --to-sheet "<модуль>\NPC-CAST.md" --to-npc "<Имя>" --item "Ключ" --qty 1 --comment "отдал"
 python scripts\inventory.py list --sheet "<Hero>\<Hero>.md"
 ```
 
 `inventory.py` — единственный писатель блока `INVENTORY` в листе и `LEDGER.md`. Он обновляет оба в одном вызове: текущее состояние и историю. `check` сверяет деньги и контрольные расходники; код 1 — расхождение. `snapshot` добавляет строки открытия предметам, у которых ещё нет строки в журнале (миграция старого листа).
 
-Для денег используй `--spend`/`--receive`, а не отрицательный `--amount`: PowerShell принимает `-5cp` за флаг. Если нужен знак — `--amount=-5cp`. Без единицы сумма в меди.
+`transfer` пишет обе стороны — блок и журнал источника и получателя — и переносит заряды вместе с предметом. Если у получателя уже есть такая строка, обычный предмет добавляется в неё, а заряды в существующую строку не переносятся: для этого нужен отдельный `add`/`remove`. Имена владельцев для журнала — `--from-name`/`--to-name`; без них берётся имя файла или НПЦ.
+
+Для денег используй `--spend`/`--receive`, а не отрицательный `--amount`: PowerShell принимает `-5cp` за флаг. Если нужен знак — `--amount=-5cp`. Без единицы сумма в меди. Старые `зм`/`ср`/`мм` принимаются; на письме суммы нормализуются в `зм`/`см`/`мм`.
 
 НПЦ: `--sheet "<модуль>\NPC-CAST.md" --npc "<Имя>" --ledger "<модуль>\NPC-LEDGER-<id>.md"`. Скрипт создаст блок `INVENTORY:npc-<id>` в карточке и отдельный журнал.
 

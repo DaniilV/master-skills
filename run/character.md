@@ -43,6 +43,7 @@
 4c. **НПЦ.** Если у НПЦ есть основные вещи:
    `python scripts/inventory.py add --sheet <module>/NPC-CAST.md --npc "<Имя>" --ledger <module>/NPC-LEDGER-<id>.md --item "<предмет>" --comment "<источник>"`
    Скрипт создаст/обновит блок `INVENTORY:npc-<id>` в карточке и отдельный журнал. Для инициализации — `init --npc "<Имя>"`.
+   Передача предмета: `python scripts/inventory.py transfer --from-sheet <Hero>/<Hero>.md --to-sheet <module>/NPC-CAST.md --to-npc "<Имя>" --item "<предмет>" --qty 1 --comment "отдал"`. Скрипт пишет обе стороны; заряды переносятся с предметом.
 4d. **Ручная правка.** Если блок или журнал правили вручную, сначала `check`; расхождение чини `set-money`/`add`/`remove` или `[fix]`, не переписывай историю.
 5. При отдыхе:
    - открой `systems/<system>/system.md` → `rest`;

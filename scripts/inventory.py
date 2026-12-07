@@ -63,6 +63,7 @@ DASH = "—"
 MONEY_UNITS = {
     "мм": 1,
     "см": 10,
+    "ср": 10,  # common Russian abbreviation for silver
     "эм": 50,
     "зм": 100,
     "пм": 1000,
@@ -143,7 +144,7 @@ def parse_money_text(text: str) -> int:
     head = text.split("(", 1)[0]
     total = 0
     found = False
-    for m in re.finditer(r"(\d+)\s*(мм|см|эм|зм|пм|cp|sp|ep|gp|pp)", head, re.IGNORECASE):
+    for m in re.finditer(r"(\d+)\s*(мм|см|ср|эм|зм|пм|cp|sp|ep|gp|pp)", head, re.IGNORECASE):
         total += int(m.group(1)) * MONEY_UNITS[m.group(2).lower()]
         found = True
     if found:
@@ -171,7 +172,7 @@ def format_delta(cp: int) -> str:
 def parse_amount(text: str) -> int:
     """Parse `-5cp`, `+2gp`, `−5`, `300`. Bare numbers are copper."""
     text = str(text).strip().replace("−", "-")
-    m = re.fullmatch(r"([+-])?\s*(\d+)\s*(мм|см|эм|зм|пм|cp|sp|ep|gp|pp)?", text, re.IGNORECASE)
+    m = re.fullmatch(r"([+-])?\s*(\d+)\s*(мм|см|ср|эм|зм|пм|cp|sp|ep|gp|pp)?", text, re.IGNORECASE)
     if not m:
         raise InventoryError(
             f"Не понять сумму: {text!r}. Пример: `-5cp`, `+2gp`, `−5`."
@@ -841,6 +842,59 @@ def write_pair(
         raise
 
 
+def write_many(pairs: list[tuple[pathlib.Path, str]], dry_run: bool = False) -> None:
+    """Write several files, restoring the ones already written on failure."""
+    if dry_run:
+        return
+    olds = {
+        path: (read_normalized(path) if path.exists() else None)
+        for path, _ in pairs
+    }
+    written: list[pathlib.Path] = []
+    try:
+        for path, text in pairs:
+            atomic_write(path, text)
+            written.append(path)
+    except Exception:
+        for path in written:
+            old = olds[path]
+            if old is not None:
+                atomic_write(path, old)
+        raise
+
+
+def _resolve_owner(
+    sheet_value: str,
+    ledger_value: str | None,
+    name_value: str | None,
+    block_value: str | None,
+    npc_value: str | None,
+    section_value: str | None,
+) -> tuple[pathlib.Path, str, str, pathlib.Path | None, str | None]:
+    sheet = pathlib.Path(sheet_value).expanduser().resolve()
+    if not sheet.exists():
+        raise InventoryError(f"Лист не найден: {sheet}")
+    if npc_value:
+        block_id = block_value or f"npc-{safe_id(npc_value)}"
+        section = section_value or npc_value
+        name = name_value or npc_value
+        ledger = (
+            pathlib.Path(ledger_value).expanduser().resolve()
+            if ledger_value
+            else sheet.parent / f"NPC-LEDGER-{safe_id(npc_value)}.md"
+        )
+    else:
+        block_id = block_value or ""
+        section = section_value
+        name = name_value or sheet.stem
+        ledger = (
+            pathlib.Path(ledger_value).expanduser().resolve()
+            if ledger_value
+            else default_ledger(sheet)
+        )
+    return sheet, name, block_id, ledger, section
+
+
 def default_ledger(sheet_path: pathlib.Path) -> pathlib.Path | None:
     if sheet_path.name in ("NPC-CAST.md", "npcs-full.md"):
         return None
@@ -854,28 +908,8 @@ def default_ledger(sheet_path: pathlib.Path) -> pathlib.Path | None:
 # CLI
 # ---------------------------------------------------------------------------
 
-def _resolve(args: argparse.Namespace) -> tuple[pathlib.Path, str, str, pathlib.Path | None, str]:
-    sheet = pathlib.Path(args.sheet).expanduser().resolve()
-    if not sheet.exists():
-        raise InventoryError(f"Лист не найден: {sheet}")
-    if args.npc:
-        block_id = args.block or f"npc-{safe_id(args.npc)}"
-        section = args.section or args.npc
-        name = args.name or args.npc
-        ledger = (
-            pathlib.Path(args.ledger).expanduser().resolve()
-            if args.ledger
-            else sheet.parent / f"NPC-LEDGER-{safe_id(args.npc)}.md"
-        )
-    else:
-        block_id = args.block or ""
-        section = args.section
-        name = args.name or sheet.stem
-        if args.ledger:
-            ledger = pathlib.Path(args.ledger).expanduser().resolve()
-        else:
-            ledger = default_ledger(sheet)
-    return sheet, name, block_id, ledger, section
+def _resolve(args: argparse.Namespace) -> tuple[pathlib.Path, str, str, pathlib.Path | None, str | None]:
+    return _resolve_owner(args.sheet, args.ledger, args.name, args.block, args.npc, args.section)
 
 
 def _load_sheet(sheet: pathlib.Path, block_id: str) -> tuple[str, Inventory]:
@@ -1180,6 +1214,141 @@ def cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_transfer(args: argparse.Namespace) -> int:
+    src_sheet, src_name, src_block, src_ledger, _ = _resolve_owner(
+        args.from_sheet, args.from_ledger, args.from_name,
+        args.from_block, args.from_npc, None,
+    )
+    dst_sheet, dst_name, dst_block, dst_ledger, _ = _resolve_owner(
+        args.to_sheet, args.to_ledger, args.to_name,
+        args.to_block, args.to_npc, None,
+    )
+    if src_ledger is None or dst_ledger is None:
+        raise InventoryError("Нужны журналы обеих сторон: укажи --from-ledger/--to-ledger.")
+    if src_sheet == dst_sheet and src_block == dst_block:
+        raise InventoryError("Источник и получатель — один и тот же владелец.")
+    if src_ledger == dst_ledger:
+        raise InventoryError("У сторон один и тот же журнал; transfer требует разные журналы.")
+    if args.qty < 1:
+        raise InventoryError("Количество должно быть ≥ 1.")
+    same_sheet = src_sheet == dst_sheet
+
+    locks = sorted({src_ledger, dst_ledger}, key=lambda p: str(p).casefold())
+    with contextlib.ExitStack() as stack:
+        for path in locks:
+            stack.enter_context(file_lock(path))
+
+        if same_sheet:
+            src_text, src_inv = _load_sheet(src_sheet, src_block)
+            dst_span = find_block(src_text, dst_block)
+            if dst_span is None:
+                raise InventoryError(f"В {src_sheet} нет блока INVENTORY:{dst_block}.")
+            dst_inv = parse_block(src_text[dst_span.body_start:dst_span.body_end])
+            dst_text = src_text
+        else:
+            src_text, src_inv = _load_sheet(src_sheet, src_block)
+            dst_text, dst_inv = _load_sheet(dst_sheet, dst_block)
+        src_ledger_text = load_ledger(src_ledger, src_name, args.date, src_inv)
+        dst_ledger_text = load_ledger(dst_ledger, dst_name, args.date, dst_inv)
+
+        item = one_item(src_inv, args.item, args.from_where)
+        if item.qty < args.qty:
+            raise InventoryError(
+                f"У {src_name} только {item.qty} × {item.name}, нельзя передать {args.qty}."
+            )
+        moved_charges = item.charges if args.qty == 1 else None
+        target_matches = find_items(dst_inv, item.name, args.to_where)
+        if target_matches:
+            if len(target_matches) > 1:
+                places = ", ".join(repr(i.where) for i in target_matches)
+                raise InventoryError(
+                    f"У получателя несколько {item.name!r}: {places}. Уточни --to-where."
+                )
+            if moved_charges is not None:
+                raise InventoryError(
+                    f"У получателя уже есть {item.name!r}; заряды не переносятся "
+                    "в существующую строку. Используй add/remove."
+                )
+            if target_matches[0].charges is not None:
+                raise InventoryError(
+                    f"У получателя {item.name!r} с зарядами; не смешивай с обычным предметом."
+                )
+
+        source_where = item.where
+        source_note = item.note
+        remove_item(src_inv, item.name, qty=args.qty, where=args.from_where)
+        source_state = format_item_state(item) if item in src_inv.items else "0"
+
+        target_item = add_item(
+            dst_inv,
+            item.name,
+            qty=args.qty,
+            where=args.to_where,
+            note=source_note,
+            default_where="при нём",
+        )
+        if moved_charges is not None:
+            target_item.charges = moved_charges
+
+        if same_sheet:
+            src_span = find_block(src_text, src_block)
+            assert src_span is not None
+            src_text = replace_block(src_text, src_span, src_inv, src_block)
+            dst_span = find_block(src_text, dst_block)
+            assert dst_span is not None
+            src_text = replace_block(src_text, dst_span, dst_inv, dst_block)
+            dst_text = src_text
+        else:
+            src_span = find_block(src_text, src_block)
+            dst_span = find_block(dst_text, dst_block)
+            assert src_span is not None and dst_span is not None
+            src_text = replace_block(src_text, src_span, src_inv, src_block)
+            dst_text = replace_block(dst_text, dst_span, dst_inv, dst_block)
+
+        src_ledger_text = append_item_row(
+            src_ledger_text,
+            args.date,
+            args.scene,
+            "→",
+            item.name,
+            str(args.qty),
+            source_state,
+            source_where,
+            args.comment or f"передано: {dst_name}",
+        )
+        dst_ledger_text = append_item_row(
+            dst_ledger_text,
+            args.date,
+            args.scene,
+            "←",
+            item.name,
+            str(args.qty),
+            format_item_state(target_item),
+            target_item.where,
+            args.comment or f"получено от: {src_name}",
+        )
+
+        if same_sheet:
+            writes = [
+                (src_ledger, src_ledger_text),
+                (dst_ledger, dst_ledger_text),
+                (src_sheet, src_text),
+            ]
+        else:
+            writes = [
+                (src_ledger, src_ledger_text),
+                (src_sheet, src_text),
+                (dst_ledger, dst_ledger_text),
+                (dst_sheet, dst_text),
+            ]
+        write_many(writes, dry_run=args.dry_run)
+
+    prefix = "DRY: " if args.dry_run else ""
+    print(f"{prefix}Передано: {item.name} ×{args.qty}: {src_name} → {dst_name}")
+    print(f"  у {src_name}: {source_state}; у {dst_name}: {format_item_state(target_item)}")
+    return 0
+
+
 def cmd_snapshot(args: argparse.Namespace) -> int:
     """Append opening rows for items that have no ledger row yet (migration)."""
     sheet, name, block_id, ledger, _ = _resolve(args)
@@ -1314,6 +1483,27 @@ def build_parser() -> argparse.ArgumentParser:
     recharge_p.add_argument("--note")
     recharge_p.add_argument("--comment")
     recharge_p.set_defaults(func=cmd_recharge)
+
+    transfer_p = sub.add_parser("transfer", help="передать предмет другому владельцу")
+    transfer_p.add_argument("--from-sheet", required=True)
+    transfer_p.add_argument("--from-ledger")
+    transfer_p.add_argument("--from-name")
+    transfer_p.add_argument("--from-block", default="")
+    transfer_p.add_argument("--from-npc")
+    transfer_p.add_argument("--from-where")
+    transfer_p.add_argument("--to-sheet", required=True)
+    transfer_p.add_argument("--to-ledger")
+    transfer_p.add_argument("--to-name")
+    transfer_p.add_argument("--to-block", default="")
+    transfer_p.add_argument("--to-npc")
+    transfer_p.add_argument("--to-where")
+    transfer_p.add_argument("--item", required=True)
+    transfer_p.add_argument("--qty", type=int, default=1)
+    transfer_p.add_argument("--comment")
+    transfer_p.add_argument("--date", default=today())
+    transfer_p.add_argument("--scene")
+    transfer_p.add_argument("--dry-run", action="store_true")
+    transfer_p.set_defaults(func=cmd_transfer)
 
     money_p = sub.add_parser("money", help="изменить деньги")
     common(money_p)

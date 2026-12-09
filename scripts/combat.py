@@ -3,9 +3,13 @@
 combat.py — combat tracker (initiative, attack resolution)
 
 Usage:
-    python3 combat.py init <combatants_json> [-c CAMPAIGN | --system NAME]
+    python3 combat.py init <combatants_json> [--log ROLLS.md --scene NAME]
+                             [--visibility open|order|hidden]
+                             [-c CAMPAIGN | --system NAME]
         Orders all combatants by the system's initiative rule and prints turn
-        order. combatants_json: JSON array of
+        order. With --log, the same rolls are written to ROLLS.md through
+        roll.py; policy B (default `order`) prints the order without numbers
+        and marks the initiative rows hidden. combatants_json: JSON array of
         {"name": str, "hp": int, "ac": int, "type": "pc"|"npc", <stat>}
         where <stat> is the system's initiative statistic:
             dnd5e  "dex_mod"     d20 + DEX modifier
@@ -45,8 +49,17 @@ Example:
 
 import json
 import re
-import secrets
 import sys
+
+try:
+    import roll as rollmod
+except ImportError:              # imported from outside scripts/
+    import importlib.util as _ilu
+    import pathlib as _pl
+    _spec = _ilu.spec_from_file_location("roll", _pl.Path(__file__).with_name("roll.py"))
+    _rollmod = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_rollmod)
+    rollmod = _rollmod
 
 try:
     from paths import resolve_system
@@ -66,13 +79,13 @@ except ImportError:
 
 
 def _d(sides: int) -> int:
-    # secrets, like the display's own roller: game dice should not come from a
-    # seedable, predictable generator.
-    return secrets.randbelow(sides) + 1
+    # One dice engine for the whole table: roll.py uses dice.py, and combat.py
+    # must log the same results through roll.py, not roll its own dice.
+    return rollmod.roll_dice(1, sides)[0]
 
 
 def roll(n, sides):
-    return [_d(sides) for _ in range(n)]
+    return rollmod.roll_dice(n, sides)
 
 
 def dice(notation: str) -> tuple[int, list[int]]:
@@ -453,6 +466,31 @@ def _split_system_flags(argv: list) -> tuple:
     return rest, campaign, system
 
 
+def _pop_flag(argv: list, flag: str, default=None):
+    """Remove `flag value` from argv and return the value."""
+    if flag not in argv:
+        return default
+    i = argv.index(flag)
+    if i + 1 >= len(argv):
+        raise CombatError(f"{flag} needs a value")
+    value = argv[i + 1]
+    del argv[i:i + 2]
+    return value
+
+
+def _initiative_output(ordered: list, system: str, visibility: str) -> None:
+    """Print initiative according to the table's visibility policy."""
+    if visibility == "open":
+        print("Initiative rolls:" if _rules(system)["die"] else "Initiative order:")
+        for c in ordered:
+            print(format_initiative_line(c, system))
+    elif visibility == "order":
+        order = "; ".join(f"{i}. {c['name']}" for i, c in enumerate(ordered, 1))
+        print(f"Порядок ходов: {order}")
+    else:
+        print("Инициатива скрыта; порядок — в ROLLS.md.")
+
+
 def main(argv: list) -> int:
     argv, campaign, override = _split_system_flags(argv)
     if len(argv) < 1:
@@ -463,6 +501,16 @@ def main(argv: list) -> int:
     cmd = argv[0]
 
     try:
+        log = _pop_flag(argv, "--log")
+        scene = _pop_flag(argv, "--scene") or "combat"
+        visibility = _pop_flag(argv, "--visibility", "order")
+        if visibility not in ("open", "order", "hidden"):
+            raise CombatError("--visibility must be open, order or hidden")
+
+        if cmd == "attack" and log:
+            raise CombatError("--log is not supported by `attack`; use deliver.py "
+                              "for a logged attack (or roll.py for one roll)")
+
         if cmd == "init":
             combatants = json.loads(argv[1])
             # Store max_hp
@@ -470,9 +518,9 @@ def main(argv: list) -> int:
                 c["max_hp"] = c["hp"]
             ordered = initiative_order(combatants, system)
             print_tracker(ordered)
-            print("Initiative rolls:" if _rules(system)["die"] else "Initiative order:")
-            for c in ordered:
-                print(format_initiative_line(c, system))
+            _initiative_output(ordered, system, visibility)
+            if log:
+                rollmod.append_initiative(log, scene, ordered, system, visibility)
             print()
             print("STATE_JSON:", json.dumps(ordered))
 

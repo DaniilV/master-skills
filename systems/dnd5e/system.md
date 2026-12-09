@@ -15,7 +15,7 @@ Read this file when mechanics are needed — combat, character, rules questions.
 | `modifiers` | Advantage/disadvantage = roll 2d20, keep the higher/lower. Bonuses and penalties stack per 5e. |
 | `critical` | Natural 20 on an attack = critical hit: roll damage dice twice, add modifiers once. Dice that are part of the attack's damage are doubled; separate riders are doubled only if their rule says so. |
 | `fumble` | None. Natural 1 on an attack = automatic miss. No equipment damage or critical fumble unless the table records it as a house rule. |
-| `initiative` | d20 + DEX modifier; highest first. |
+| `initiative` | d20 + DEX modifier; highest first. Player-facing: the order only, not the numbers (policy B); initiative rolls are logged `скрытый`, with full numbers in `ROLLS.md`. |
 | `defense` | AC = 10 + DEX (if unarmored) + armor/shield; attacks target AC. |
 | `health` | HP; damage reduces HP; temporary HP is tracked separately. |
 | `defeat` | 0 HP = unconscious; death saves 3 successes/failures; death by player choice or after 3 failures. |
@@ -26,7 +26,7 @@ Read this file when mechanics are needed — combat, character, rules questions.
 | `rest` | Short rest 1 hour (player chooses any number of Hit Dice, including zero; DM asks and does not auto-spend); long rest 8 hours (HP, Hit Dice, slots, exhaustion −1). 2024: all Hit Dice on a long rest. |
 | `resources` | Spell slots, Hit Dice, class resources, Inspiration; module resources (Fate/Luck) are set in `SESSION-ZERO.md`. |
 | `advancement` | XP thresholds or milestones; see `systems/dnd5e/advancement.md` for the full level-up procedure: HP method (average/roll), Hit Dice, features, ASI, spells and `character.py levelup --hp-bonus N`. |
-| `statblock` | AC, HP, attacks, saves, skills, senses, traits, optional morale. |
+| `statblock` | AC, HP, attacks, saves, skills, senses, traits, optional morale. Keep it as a structured block in the NPC card; live HP/status/conditions go to `state/COMBAT.md` via `combat_state.py`, not back into the card. |
 | `encounter_budget` | Solo heuristic: rounds-to-drop and damage-per-round; see `build/encounter.md`. |
 
 ### Module resources in D&D 5e
@@ -75,7 +75,7 @@ Example inline combat narration:
 - **Attack:** d20 + ability modifier + proficiency vs AC; natural 20 = critical (double damage dice), natural 1 = automatic miss.
 - **Damage:** weapon/spell dice + modifier; apply resistances and immunities.
 - **HP:** track on the character sheet; 0 HP = unconscious (death saves) or capture.
-- **Resolution requires dice.** No hit, miss, save, or damage without a roll. At the table every roll goes through `scripts/roll.py`, which writes the row to `ROLLS.md`.
+- **Resolution requires dice.** No hit, miss, save, or damage without a roll. At the table every roll goes through `scripts/roll.py` (or `scripts/deliver.py` for a batch), which writes the row to `ROLLS.md`.
 
 ## Ability Scores
 

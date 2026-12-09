@@ -100,8 +100,8 @@ def _log_lock(path: pathlib.Path, timeout: float = 10.0, stale_after: float = 60
             pass
 
 
-def _append_rows(path: pathlib.Path, rows) -> None:
-    """Append rows under a lock.
+def _append_rows(path: pathlib.Path, rows) -> list[str]:
+    """Append rows under a lock and return the appended rows.
 
     `rows` may be a list or a callable receiving the next row number. The
     callable is evaluated inside the lock so parallel calls get distinct #.
@@ -116,6 +116,7 @@ def _append_rows(path: pathlib.Path, rows) -> None:
             rows = rows(_next_index(text))
         text += "\n".join(rows) + "\n"
         path.write_text(text, encoding="utf-8", newline="\n")
+        return rows
 
 
 def _kept(rolls: list[int], keep_mode: str | None, keep_count: int | None) -> int:
@@ -246,49 +247,116 @@ def _parse_combatants(raw: str) -> list[dict]:
     return out
 
 
-def cmd_roll(args) -> int:
-    r = _roll(args.notation, args.vs, args.dc, args.system)
-    label = _result_label(r["verdict"])
+def _notation_label(notation: str) -> str:
+    """The die label printed before the kept rolls.
+
+    d20 keeps the historical `d20` label; other notations print the actual
+    expression so a `1d4` cold-damage roll is not mislabelled as d20.
+    """
+    core = re.split(r"[+\-\s]", notation.strip().lower(), maxsplit=1)[0]
+    return core or "d20"
+
+
+def perform_roll(log: pathlib.Path, scene: str, who: str, check: str,
+                 notation: str = "d20", vs: str = "", dc: int | None = None,
+                 dmg: str = "", note: str = "", crit: str | None = None,
+                 secret: bool = False, system: str = "dnd5e",
+                 result_label: str | None = None) -> dict:
+    """Roll, log, and return the structured result.
+
+    This is the single path shared by `roll` / `init` and by `deliver.py`.
+    Callers get the exact rows written to ROLLS.md, so the player-facing text
+    and the log cannot drift apart.
+    """
+    log = pathlib.Path(log)
+    r = _roll(notation, vs, dc, system)
+    label = result_label if result_label is not None else _result_label(r["verdict"])
     d20_cell = _roll_cell(r)
     mod_cell = f"{r['mod']:+d}" if r["mod"] else "0"
-    check = args.check + _note_suffix(args.note)
-    line = (f"d20 {d20_cell}{format_modifier(r['mod'])} = {r['total']}"
-            f"{r['verdict'] or ''}")
+    check_full = check + _note_suffix(note)
+    line = (f"{_notation_label(notation)} {d20_cell}{format_modifier(r['mod'])} "
+            f"= {r['total']}{r['verdict'] or ''}")
 
-    crit = _crit_mode(args, label)
+    crit_mode = _crit_mode(argparse.Namespace(crit=crit, system=system, vs=vs), label)
     dmg_row = None
-    if args.dmg and label in ("попадание", "крит"):
-        dmg_check = f"Урон: {args.check}" + _note_suffix(args.note)
-        if crit == "dice":
-            dmg_notation = _double_dice(args.dmg)
-            dmg = _roll(dmg_notation, "", None, args.system)
-            dmg_total = dmg["total"]
+    if dmg and label in ("попадание", "крит"):
+        dmg_check = f"Урон: {check}" + _note_suffix(note)
+        if crit_mode == "dice":
+            dmg_notation = _double_dice(dmg)
+            dmg_res = _roll(dmg_notation, "", None, system)
+            dmg_total = dmg_res["total"]
             dmg_formula = dmg_notation
             dmg_check += " [крит]"
-        elif crit == "total":
-            dmg = _roll(args.dmg, "", None, args.system)
-            dmg_total = dmg["total"] * 2
-            dmg_formula = f"{args.dmg} ×2"
+        elif crit_mode == "total":
+            dmg_res = _roll(dmg, "", None, system)
+            dmg_total = dmg_res["total"] * 2
+            dmg_formula = f"{dmg} ×2"
             dmg_check += " [крит]"
         else:
-            dmg = _roll(args.dmg, "", None, args.system)
-            dmg_total = dmg["total"]
-            dmg_formula = args.dmg
+            dmg_res = _roll(dmg, "", None, system)
+            dmg_total = dmg_res["total"]
+            dmg_formula = dmg
         dmg_row = (dmg_check, dmg_total, dmg_formula)
         line += f"; урон {dmg_formula} = {dmg_total}"
 
     def build_rows(idx: int) -> list[str]:
-        rows = [_row(idx, args.scene, args.who, check, args.dc if args.dc is not None else DASH,
-                     d20_cell, mod_cell, r["total"], label or r["verdict"].strip(), args.secret)]
+        rows = [_row(idx, scene, who, check_full, dc if dc is not None else DASH,
+                     d20_cell, mod_cell, r["total"], label or r["verdict"].strip(), secret)]
         if dmg_row is not None:
             dmg_check, dmg_total, dmg_formula = dmg_row
-            rows.append(_row(idx + 1, args.scene, args.who, dmg_check, DASH,
-                             DASH, DASH, dmg_total, dmg_formula, args.secret))
+            rows.append(_row(idx + 1, scene, who, dmg_check, DASH,
+                             DASH, DASH, dmg_total, dmg_formula, secret))
         return rows
 
-    _append_rows(args.log, build_rows)
+    rows = _append_rows(log, build_rows)
+    return {
+        "who": who, "check": check_full, "line": line, "rows": rows,
+        "label": label, "secret": secret, "notation": notation, "result": r,
+        "damage": dmg_row,
+    }
+
+
+def append_initiative(log: pathlib.Path, scene: str, entries: list[dict],
+                      system: str = "dnd5e", visibility: str = "order") -> list[str]:
+    """Write initiative rows and return them.
+
+    `entries` is an ordered list of dicts with at least `name` and
+    `initiative`; `initiative_roll` is optional (None for systems that rank
+    instead of rolling). Policy B (the table default) logs the numbers as
+    hidden and lets the caller print only the order.
+    """
+    log = pathlib.Path(log)
+    secret = visibility != "open"
+
+    def build_rows(idx: int) -> list[str]:
+        rows = []
+        for e in entries:
+            name = str(e.get("name", "?"))
+            total = int(e.get("initiative", e.get("total", 0)))
+            raw = e.get("initiative_roll")
+            if raw is None:
+                roll_cell = DASH
+                mod_cell = DASH
+            else:
+                roll_cell = str(raw)
+                mod = total - int(raw)
+                mod_cell = f"{mod:+d}" if mod else "0"
+            rows.append(_row(idx, scene, name, "Инициатива", DASH, roll_cell,
+                             mod_cell, total, "инициатива", secret))
+            idx += 1
+        return rows
+
+    return _append_rows(log, build_rows)
+
+
+def cmd_roll(args) -> int:
+    res = perform_roll(
+        args.log, args.scene, args.who, args.check,
+        notation=args.notation, vs=args.vs, dc=args.dc, dmg=args.dmg,
+        note=args.note, crit=args.crit, secret=args.secret, system=args.system,
+    )
     prefix = "[secret] " if args.secret else ""
-    print(f"{prefix}{args.who} — {check}: {line}")
+    print(f"{prefix}{args.who} — {res['check']}: {res['line']}")
     return 0
 
 
@@ -306,21 +374,24 @@ def cmd_init(args) -> int:
         name = str(c.get("name", "?"))
         dex = int(c.get("dex_mod", 0))
         r = _roll(f"d20{dex:+d}", "", None, args.system)
-        entries.append((name, dex, r))
+        entries.append({
+            "name": name, "initiative": r["total"],
+            "initiative_roll": r["natural"], "dex_mod": dex,
+        })
 
-    def build_rows(idx: int) -> list[str]:
-        rows = []
-        for name, dex, r in entries:
-            rows.append(_row(idx, args.scene, name, "Инициатива", DASH, str(r["natural"]),
-                             format_modifier(dex).strip() or "0", r["total"], "инициатива", False))
-            idx += 1
-        return rows
+    ordered = sorted(entries, key=lambda e: e["initiative"], reverse=True)
+    visibility = getattr(args, "visibility", "order")
+    append_initiative(args.log, args.scene, ordered, args.system, visibility)
 
-    _append_rows(args.log, build_rows)
-    rolled = [(name, r["total"]) for name, _dex, r in entries]
-    rolled.sort(key=lambda x: x[1], reverse=True)
-    order = "; ".join(f"{i}. {name} {total}" for i, (name, total) in enumerate(rolled, 1))
-    print(f"[init] {order}")
+    if visibility == "open":
+        order = "; ".join(f"{i}. {e['name']} {e['initiative']}"
+                          for i, e in enumerate(ordered, 1))
+        print(f"[init] {order}")
+    elif visibility == "order":
+        order = "; ".join(f"{i}. {e['name']}" for i, e in enumerate(ordered, 1))
+        print(f"Порядок ходов: {order}")
+    else:
+        print("Инициатива скрыта; порядок — в ROLLS.md.")
     return 0
 
 
@@ -348,6 +419,9 @@ def main(argv=None) -> int:
     i.add_argument("--log", type=pathlib.Path, required=True)
     i.add_argument("--scene", required=True)
     i.add_argument("--combatants", required=True)
+    i.add_argument("--visibility", choices=["open", "order", "hidden"], default="order",
+                   help="player-facing initiative: open = order+numbers, "
+                        "order = order only (default, policy B), hidden = DM only")
     i.add_argument("--system", default="dnd5e")
     i.set_defaults(func=cmd_init)
 

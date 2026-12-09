@@ -23,7 +23,7 @@ class MoraleDocsTest(unittest.TestCase):
 
     def test_combat_uses_morale_fields(self):
         text = read("run/combat.md")
-        self.assertIn("NPC-CAST", text)
+        self.assertIn("карточке НПЦ", text)
         self.assertIn("threshold", text)
         self.assertIn("check", text)
         self.assertIn("none", text)

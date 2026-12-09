@@ -1,4 +1,5 @@
 import argparse
+import json
 import pathlib
 import re
 import sys
@@ -139,6 +140,30 @@ class RollCommandTest(unittest.TestCase):
         text = self.log.read_text(encoding="utf-8")
         self.assertNotIn("[крит]", text)
         self.assertIn("| 15 |", text)
+
+    def test_init_order_visibility_hides_numbers(self):
+        args = argparse.Namespace(
+            log=self.log, scene="2",
+            combatants=json.dumps([
+                {"name": "Герой", "dex_mod": 2},
+                {"name": "Волк", "dex_mod": 1},
+            ], ensure_ascii=False),
+            visibility="order", system="dnd5e")
+        with patch.object(roll, "roll_dice", side_effect=[[10], [15]]):
+            roll.cmd_init(args)
+        text = self.log.read_text(encoding="utf-8")
+        self.assertIn("| скрытый |", text)
+        self.assertNotIn("| открытый |", text)
+
+    def test_init_open_visibility_logs_open(self):
+        args = argparse.Namespace(
+            log=self.log, scene="2",
+            combatants=json.dumps([{"name": "Герой", "dex_mod": 2}]),
+            visibility="open", system="dnd5e")
+        with patch.object(roll, "roll_dice", side_effect=[[10]]):
+            roll.cmd_init(args)
+        text = self.log.read_text(encoding="utf-8")
+        self.assertIn("| открытый |", text)
 
     def test_parallel_appends_keep_all_rows(self):
         def build(idx: int):

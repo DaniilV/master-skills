@@ -128,7 +128,7 @@ close.py --module M --stage scene|module [--waive "код=причина"] [--st
 travel.py --module M --from LOC --to LOC [--with npc-a,npc-b] [--reason "..."]
 ```
 
-- `lint_send` — гейт до отправки: штампы сцены/времени, «Бросков нет», меню подходов, сводки, `[hidden]`, несколько `[OOC]` в одном абзаце, отсутствующий `Порядок ходов:` (для `combat`), не влезшие open-броски — ошибки; неизвестные имена — предупреждения (`--strict` делает их ошибками).
+- `lint_send` — гейт до отправки: штампы сцены/времени, «Бросков нет», меню подходов, сводки, `[hidden]`, `ooc_crowded`, отсутствующий `Порядок ходов:` (для `combat`), не влезшие open-броски — ошибки; неизвестные имена — предупреждения (`--strict` делает их ошибками).
 - `_out/dN-HHMM.md` — единственный источник player-facing текста; имя из `**Time:**` (`d3 18:10` → `_out/d3-1810.md`, `-b` при совпадении минуты). Тот же файл идёт в `note.py transcript --dm-file`.
 - Порядок: `deliver.py --split-dir _out/d3-1810` (или `roll.py` для одного броска) → `open.md` в `_out/d3-1810.md`, `hidden.md` — только для `note.py hidden`, `rolls.json` — для `lint_send --rolls` → `lint_send` → отправка → `note.py transcript --dm-file` → `note.py hidden --text-file _out/d3-1810/hidden.md` (если hidden был). `deliver.py` не пишет лог, `note.py hidden` не бросает.
 - `close.py` запускает `continuity`, `lint_run`, `items check`, `registry/time/where`, считает `DEVIATIONS`, проверяет `SAGA`, эпилог, бой. `BLOCK` — модуль не закрыт; `WARN` — `--waive "код=причина"` (пишется в `DM-TRACE`, если он включён). Коды: `continuity`, `lint`, `lint_warnings`, `items`, `registry`, `time`, `where`, `combat`, `sheet_status`, `deviations`, `saga`, `epilogue`, `player_caught`.

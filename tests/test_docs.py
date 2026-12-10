@@ -303,6 +303,38 @@ class MapContractTest(unittest.TestCase):
         self.assertIn("| От | До | Время | Тип | Опасность | Условие | Обратно |", body)
 
 
+class PostFormatContractTest(unittest.TestCase):
+    """The player-facing post has one contract file; procedures only point to it.
+
+    The OOC rule was added once and had to be repeated in six documents; the
+    copies drift. Keep the text in `ref/post.md`, the gate in `lint_send.py`.
+    """
+
+    def test_canonical_contract_covers_the_post(self):
+        text = read("ref/post.md")
+        for token in ("_out/dN-HHMM.md", "[OOC]", "[hidden]", "lint_send.py",
+                      "note.py transcript", "Порядок ходов", "ошибк"):
+            self.assertIn(token, text, f"ref/post.md lost: {token}")
+
+    def test_procedures_point_at_the_contract(self):
+        for rel in ("SKILL.md", "table-contract.md", "ref/voice.md",
+                    "run/scene.md", "run/combat.md"):
+            self.assertIn("ref/post.md", read(rel),
+                          f"{rel}: no pointer to the post contract")
+
+    def test_layout_rule_is_not_restated(self):
+        # One source for "several [OOC] blocks need a blank line between them".
+        phrase = re.compile(r"пуст\w*\s+строк")
+        bad = []
+        for path in md_files():
+            rel = path.relative_to(ROOT).as_posix()
+            if rel == "ref/post.md":
+                continue
+            if phrase.search(path.read_text(encoding="utf-8")):
+                bad.append(rel)
+        self.assertEqual(bad, [], "post layout rule is restated in:\n" + "\n".join(bad))
+
+
 class TemplateContractTest(unittest.TestCase):
     def test_state_template_has_fields_the_linter_reads(self):
         text = read("templates/state.md")

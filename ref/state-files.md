@@ -77,6 +77,7 @@
 | `CLUE-MAP.md` | факт → локация/носитель → как найти → цена → что открывает | `build/mystery`, `clue.py found` |
 | `HANDOUTS.md` | DM-банк текстов хендаутов | `build/handout` |
 | `<Hero>/<Hero>.md` | лист: механика, способности, `INVENTORY`-выписка, `SLOTS`, личность | `build/character`, `run/character`, `items.py`, `slots.py` |
+| `<Campaign>/<Name>.md` | лист сайдкика: уровень, HP, AC, атаки, ресурсы, `Conditions`; канон, карточка — зеркало | `run/companion`, `sidekick.py`, `slots.py` |
 | `SAGA.md` | память кампании: итог модуля, НПЦ, фракции, места, долги, нити; самодостаточные строки, ссылки необязательны | `build/module`/`run/module-end` |
 
 ## Вещи и деньги

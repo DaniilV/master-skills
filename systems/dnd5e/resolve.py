@@ -290,6 +290,32 @@ def _range(notes: str) -> tuple[int, int] | None:
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def _sidekick_hp(card, sb: dict, module: Path) -> tuple[int, int]:
+    """A sidekick's current HP lives on its sheet, not in the card.
+
+    `resolve.py` starts NPCs at full HP. A companion with a full sheet is not an
+    anonymous NPC: if the card links `sheet: Name.md`, the sheet's
+    `**HP:** X/Y` header wins, so a wounded sidekick enters the next fight
+    wounded instead of silently healing between scenes.
+    """
+    full = int(sb.get("hp_max", 1))
+    link = str(card.meta.get("sheet") or "").strip()
+    if not link:
+        return full, full
+    for base in (module.parent, module):
+        path = (base / link)
+        if not path.exists():
+            continue
+        try:
+            text = read_text(path)
+        except GmError:
+            break
+        m = re.search(r"\*\*HP:\*\*\s*(\d+)\s*/\s*(\d+)", text)
+        if m:
+            return int(m.group(1)), int(m.group(2))
+    return full, full
+
+
 def cmd_init(args, module: Path) -> dict:
     sheet = read_sheet(Path(args.pc) if args.pc else _find_sheet(module))
     combatants = [{
@@ -317,11 +343,12 @@ def cmd_init(args, module: Path) -> dict:
         for i in range(count):
             base_name = re.sub(r"\s*\(\d+\)\s*$", "", card.name)
             name = base_name if count == 1 else f"{base_name} {i + 1}"
+            hp, hp_max = _sidekick_hp(card, sb, module)
             combatants.append({
                 "name": name,
                 "dex_mod": int(sb.get("dex_mod", 0)),
-                "hp": int(sb.get("hp_max", 1)),
-                "max_hp": int(sb.get("hp_max", 1)),
+                "hp": hp,
+                "max_hp": hp_max,
                 "ac": int(sb.get("ac", 10)),
                 "type": "npc",
             })

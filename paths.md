@@ -6,7 +6,7 @@ These are defaults. After installation, edit this file so the agent knows where 
 - **Campaign data root:** `GM_CAMPAIGN_ROOT`. Scripts append `/campaigns` themselves. Default: `~/open-tabletop-gm`. Examples: `GM_CAMPAIGN_ROOT=~/open-tabletop-gm`; on Windows `GM_CAMPAIGN_ROOT=D:\RPG`.
 - **Campaigns:** `<GM_CAMPAIGN_ROOT>/campaigns/<Campaign>/`.
 - **Active campaign:** not fixed; use the character and module named by the user. If none is named, ask.
-- **Characters:** each hero sheet is `<Campaign>/<Hero>/<Hero>.md`; there is no global roster file.
+- **Characters:** each hero sheet is `<Campaign>/<Hero>/<Hero>.md`; there is no global roster file. A sidekick with a full sheet keeps it next to the hero's (`<Campaign>/<Name>.md`); that sheet is canon, its `registry/npcs/` card is a mirror. One file, Latin name (`Tobr.md`); a Cyrillic twin (`Тобр.md`) is a defect.
 - **Campaign layout:** `<Hero>/<Hero>.md` + `<Hero>/SAGA.md` + `<Hero>/<N>-<slug>/`.
 - **Module layout:** core files (`DM-BIBLE.md`, `PLAYER-BRIEF.md`, `SESSION-ZERO.md`, `PLAN.md`, `MAP.md`, `CLUE-MAP.md`, `KNOWLEDGE.md`, `STATE.md`, `HANDOUTS.md`, `TRANSCRIPT.md`, `ROLLS.md`, `DEVIATIONS.md`, `CHRONICLE.md`, optional `DM-TRACE.md`); `registry/{npcs,places,scenes,clocks}/`; `state/{WHERE,MOVES,TIME-LOG,ITEMS,LEDGER,CLOCK-LOG,SOCIAL,INTENTS,COMBAT}.md`.
 - **Outbox:** `<module>/_out/d<day>-<HHMM>.md` (e.g. `d3-1810.md`; `-b` if two exchanges share a minute) — the player-facing message before sending. The name is a scratch name from the scene clock; `lint_send.py` gates it, `note.py transcript --dm-file` logs the same file. `[hidden]` never goes here.

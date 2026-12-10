@@ -348,6 +348,22 @@ class TemplateContractTest(unittest.TestCase):
                     "paths.md", "SKILL.md"):
             self.assertIn("slots.py", read(rel), f"{rel}: no slots.py")
 
+    def test_sidekick_sheet_has_a_machine_readable_header(self):
+        text = read("templates/sidekick-sheet.md")
+        for token in ("**Уровень:**", "**HP:**", "**AC:**", "SLOTS:START",
+                      "sidekick.py"):
+            self.assertIn(token, text, f"sidekick template lost: {token}")
+
+    def test_sidekick_contract_is_reachable(self):
+        body = section(read("run/companion.md"), "## Сайдкик с полным листом")
+        self.assertTrue(body, "run/companion.md: sidekick section is missing")
+        for step in ("sidekick.py status", "sidekick.py sync",
+                     "sidekick.py check", "sheet: Tobr.md",
+                     "templates/sidekick-sheet.md"):
+            self.assertIn(step, body, f"sidekick section lost: {step}")
+        self.assertIn("sidekick.py", read("ref/scripts.md"))
+        self.assertIn("sidekick", read("ref/state-files.md"))
+
     def test_state_template_has_fields_the_linter_reads(self):
         text = read("templates/state.md")
         for field in ("**Time:**", "**Date:**", "**Сцена/обмен:**",

@@ -179,6 +179,30 @@ def _slots(sheet: Path | None) -> Item:
                 "; ".join(str(e) for e in errs[:3]))
 
 
+def _sidekicks(module: Path) -> Item:
+    """A card that links a sidekick sheet must agree with it."""
+    folder = module / "registry" / "npcs"
+    if not folder.is_dir():
+        return Item("sidekick", "sidekick check", "OK", "")
+    checked = 0
+    bad: list[str] = []
+    for card in sorted(folder.glob("*.md")):
+        m = re.search(r"^sheet:\s*(.+?)\s*$", _read(card), re.MULTILINE)
+        if not m:
+            continue
+        checked += 1
+        sheet = (module.parent / m.group(1).strip()).resolve()
+        rc, out, err = _run("sidekick.py", ["check", "--sheet", str(sheet),
+                                            "--card", str(card)])
+        if rc != 0:
+            first = (out or err).strip().splitlines()
+            bad.append(f"{card.stem}: {first[0][:160] if first else 'exit ' + str(rc)}")
+    if bad:
+        return Item("sidekick", "sidekick check", "BLOCK", "; ".join(bad[:3]))
+    return Item("sidekick", "sidekick check", "OK",
+                f"{checked} sheets" if checked else "")
+
+
 def _registry(module: Path) -> list[Item]:
     out = []
     for code, args in (
@@ -310,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     items += [lint_err, lint_warn]
     items.append(_items(module, sheet))
     items.append(_slots(sheet))
+    items.append(_sidekicks(module))
     items += _registry(module)
     items.append(_combat(module))
     items.append(_sheet_status(module, sheet))

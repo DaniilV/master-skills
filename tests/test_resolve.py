@@ -68,6 +68,30 @@ class ParsingTest(unittest.TestCase):
         self.assertEqual(sb["morale"]["type"], "threshold")
         self.assertEqual(sb["attacks"][0]["bonus"], 4)
 
+    def test_sidekick_starts_at_the_sheet_hp(self):
+        # A wounded companion must not enter the next fight at full HP.
+        class Card:
+            meta = {"sheet": "Tobr.md"}
+
+        with tempfile.TemporaryDirectory() as d:
+            campaign = pathlib.Path(d) / "Mimiiru"
+            module = campaign / "4-cold-sun"
+            module.mkdir(parents=True)
+            (campaign / "Tobr.md").write_text(
+                "# ТОБР\n\n**Уровень:** 5 · **HP:** 29/34 · **AC:** 17\n",
+                encoding="utf-8")
+            hp, hp_max = resolve._sidekick_hp(Card(), {"hp_max": 34}, module)
+        self.assertEqual((hp, hp_max), (29, 34))
+
+    def test_npc_without_sheet_uses_the_statblock(self):
+        class Card:
+            meta = {}
+
+        with tempfile.TemporaryDirectory() as d:
+            hp, hp_max = resolve._sidekick_hp(Card(), {"hp_max": 11},
+                                              pathlib.Path(d))
+        self.assertEqual((hp, hp_max), (11, 11))
+
     def test_range_and_rage_math(self):
         self.assertEqual(resolve._range("метательное 30/120 фт"), (30, 120))
         self.assertIsNone(resolve._range("двуручное"))

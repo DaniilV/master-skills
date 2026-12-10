@@ -15,6 +15,7 @@
 | НПЦ, места, сцены, часы, время, «кто где» | `registry.py`; дорога — `travel.py` |
 | Вещи, деньги, заряды | `items.py` |
 | Ячейки заклинаний | `slots.py` |
+| Сайдкик с полным листом | `sidekick.py` |
 | Чтение состояния | `brief.py` |
 | Запись логов | `note.py` |
 | Разбор заявки | `intent.py` |
@@ -88,6 +89,20 @@ slots.py --sheet <Hero>/<Hero>.md check
 - `check`: пропуск круга, `Used > Total`, дубли — код 1. `lint_send.py` сверяет `[OOC]`-строку с блоком (`slots_drift`).
 - Нет блока — `init`; если в листе есть строка `**Ячейки:**`/`**Слоты:**`, блок встаёт под ней, иначе — в раздел `## Resources`.
 
+## Сайдкики — `sidekick.py`
+
+```text
+sidekick.py status --sheet <Campaign>/<Name>.md [--json]
+sidekick.py check --sheet <sheet> --card registry/npcs/npc-x.md [--json]
+sidekick.py sync --sheet <sheet> --card registry/npcs/npc-x.md [--write]
+```
+
+- Сайдкик с полным листом: лист — канон (уровень, HP, AC, ресурсы), карточка — роль/знания и зеркало `statblock` для `resolve.py`. Имя листа — латиницей, один файл (`Tobr.md`); кириллический дубль (`Тобр.md`) — ошибка `check`.
+- Лист обязан нести строку `**Уровень:** N · **HP:** X/Y · **AC:** N`; без неё `sidekick.py` отказывается читать (не угадывает).
+- `sync --write` пишет в карточку `sheet:`, `level:`, `hp_max:`, `ac:`; атаки, спасброски и прозу не трогает — их правит уровень. Без `--write` — сухой прогон с расхождениями.
+- `check` — те же расхождения, код 1; `close.py` вызывает его для каждой карточки с `sheet:` (код `sidekick`).
+- `status` печатает строку для игрока: `[OOC] Тобр: HP 29/34, AC 17, уровень 5.`
+
 ## Вещи — `items.py`
 
 ```text
@@ -148,7 +163,7 @@ travel.py --module M --from LOC --to LOC [--with npc-a,npc-b] [--reason "..."]
 - `lint_send` — гейт до отправки: штампы сцены/времени, «Бросков нет», меню подходов, сводки, `[hidden]`, `ooc_crowded`, отсутствующий `Порядок ходов:` (для `combat`), не влезшие open-броски — ошибки; неизвестные имена — предупреждения (`--strict` делает их ошибками).
 - `_out/dN-HHMM.md` — единственный источник player-facing текста; имя из `**Time:**` (`d3 18:10` → `_out/d3-1810.md`, `-b` при совпадении минуты). Тот же файл идёт в `note.py transcript --dm-file`.
 - Порядок: `deliver.py --split-dir _out/d3-1810` (или `roll.py` для одного броска) → `open.md` в `_out/d3-1810.md`, `hidden.md` — только для `note.py hidden`, `rolls.json` — для `lint_send --rolls` → `lint_send` → отправка → `note.py transcript --dm-file` → `note.py hidden --text-file _out/d3-1810/hidden.md` (если hidden был). `deliver.py` не пишет лог, `note.py hidden` не бросает.
-- `close.py` запускает `continuity`, `lint_run`, `items check`, `slots check`, `registry/time/where`, считает `DEVIATIONS`, проверяет `SAGA`, эпилог, бой. `BLOCK` — модуль не закрыт; `WARN` — `--waive "код=причина"` (пишется в `DM-TRACE`, если он включён). Коды: `continuity`, `lint`, `lint_warnings`, `items`, `slots`, `registry`, `time`, `where`, `combat`, `sheet_status`, `deviations`, `saga`, `epilogue`, `player_caught`.
+- `close.py` запускает `continuity`, `lint_run`, `items check`, `slots check`, `registry/time/where`, считает `DEVIATIONS`, проверяет `SAGA`, эпилог, бой. `BLOCK` — модуль не закрыт; `WARN` — `--waive "код=причина"` (пишется в `DM-TRACE`, если он включён). Коды: `continuity`, `lint`, `lint_warnings`, `items`, `slots`, `sidekick`, `registry`, `time`, `where`, `combat`, `sheet_status`, `deviations`, `saga`, `epilogue`, `player_caught`.
 - `travel.py` двигает время по ребру `MAP.md` и, по `--with`, переносит НПЦ; вместо ручного `time advance` «на глаз».
 
 ## Служебные — `trace.py`, `clue.py`, `deviation.py`, `continuity.py`

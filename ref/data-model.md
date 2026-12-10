@@ -102,7 +102,8 @@ updated: d10 18:00
 ```
 
 - `status`: `active` / `dead` / `missing` / `retired`.
-- `## Статблок` в registry-карточке — fenced ` ```yaml statblock ` с `system`, `ac`, `hp_max`, `dex_mod`, `speed`, `attacks`, `saves`, `skills`, `morale`, `loot`; читается `registry.py npc statblock <id>`. Проза статблока — для голоса, YAML — для `combat_state.py`/`deliver.py`.
+- `## Статблок` в registry-карточке — fenced ` ```yaml statblock ` с `system`, `level`, `ac`, `hp_max`, `dex_mod`, `speed`, `attacks`, `saves`, `skills`, `morale`, `loot`; читается `registry.py npc statblock <id>`. Проза статблока — для голоса, YAML — для `combat_state.py`/`deliver.py`.
+- `sheet`: имя листа сайдкика рядом с листом героя (`Tobr.md`). Есть — лист канон, статблок карточки только зеркало (`level`, `hp_max`, `ac`), `resolve.py` берёт текущий HP из листа. Сверка — `sidekick.py check`.
 - `name_known`: `true` — имя можно произносить в player-facing прозе; `false`/нет — только роль и описание. На старте `true` для имён из `PLAYER-BRIEF`, дальше — когда имя прозвучало. Это не журнал знаний PC, а флаг «имя уже прозвучало»; обновляется `registry.py npc known` / `npc sync-names`.
 - Локация — **не здесь**, а в `STATE.md → Где кто`.
 - Знание — **не здесь**, а в `KNOWLEDGE` (позже).

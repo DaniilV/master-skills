@@ -45,7 +45,7 @@
 5. **Мораль.** Игроку не показывать порог, здоровье, триггер, бросок; только «бежит/сдаётся/стоит».
 6. **Ставки.** Цели и потери — через обстановку и поведение, не блоком «Ставки:»; цели PC не пересказывать.
 7. **Имена и знание.** НПЦ не знает того, чего не видел; имя — по `name_known`/`npc known`.
-8. **Выдача.** Собери `_out/dN-HHMM.md` (фикция + открытые броски + `[OOC]` + `Порядок ходов:`), прогони `lint_send.py --stage combat`, отправь файл, затем `note.py transcript --stage combat --dm-file _out/dN-HHMM.md`, `note.py hidden` (скрытые броски), `chronicle`/`knowledge`, `trace.py add --audit` (если включён). Порядок шагов — `run/scene.md` → «Порядок обмена». Если был бой — `combat_state.py show/end`.
+8. **Выдача.** Собери `_out/dN-HHMM.md` (фикция + открытые броски + `[OOC]` + `Порядок ходов:`; `[OOC]` — один блок или блоки через пустую строку), прогони `lint_send.py --stage combat`, отправь файл, затем `note.py transcript --stage combat --dm-file _out/dN-HHMM.md`, `note.py hidden` (скрытые броски), `chronicle`/`knowledge`, `trace.py add --audit` (если включён). Порядок шагов — `run/scene.md` → «Порядок обмена». Если был бой — `combat_state.py show/end`.
 9. **Линтер.** `lint_run.py --strict`: недоставленный бросок, неотвеченная реплика, заглушки, `[hidden]`, сцены, время, `ROLLS #N`, часы, `CR`.
 
 Голос и проза — `ref/voice.md`.

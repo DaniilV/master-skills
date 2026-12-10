@@ -37,6 +37,23 @@ class LintSendTest(unittest.TestCase):
         errors = [i for i in lint_send.scan_text(text) if i[0] == "error"]
         self.assertEqual(errors, [])
 
+    def test_ooc_blocks_must_not_share_a_paragraph(self):
+        crowded = ("Ты выходишь из-за ивы.\n"
+                   "[OOC] Мимииру: 13 урона, HP 20/33.\n"
+                   "[OOC] Мефиты обожжены.\n"
+                   "[OOC] Ячейки: осталось 2 из 3.\n")
+        self.assertIn("ooc_crowded", self.codes(crowded))
+        merged = ("Ты выходишь из-за ивы.\n"
+                  "[OOC] Мимииру: 13 урона, HP 20/33; мефиты обожжены; "
+                  "ячейки: осталось 2 из 3.\n")
+        self.assertNotIn("ooc_crowded", self.codes(merged))
+        split = ("Ты выходишь из-за ивы.\n"
+                 "[OOC] Мимииру: 13 урона, HP 20/33.\n\n"
+                 "[OOC] Мефиты обожжены.\n")
+        self.assertNotIn("ooc_crowded", self.codes(split))
+        inline = "Ты выходишь. [OOC] Атака: d20 17 + 5 = 22.\n"
+        self.assertNotIn("ooc_crowded", self.codes(inline))
+
     def test_combat_requires_order_line(self):
         text = "Ты выходишь на тропу. Волк поднимает голову.\n"
         self.assertIn("no_order", self.codes(text, stage="combat"))

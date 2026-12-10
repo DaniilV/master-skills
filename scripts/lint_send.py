@@ -17,6 +17,8 @@ Checks:
   * "Итого:", "Сводка", "Кратко" — a recap of what the player already knows;
   * `[hidden]`, `[/hidden]`, `<!-- @` — internal blocks never go to the player;
   * `[OOC]` without a d20 line — OOC exists for rolls, not for commentary;
+  * several `[OOC]` blocks in one paragraph — Markdown joins their lines into
+    a single line, so they must be one block or be split by a blank line;
   * a name from a card with `name_known: false`, unless it is introduced in
     this very message ("Я Дарн", "меня зовут…");
   * `--stage combat`: the first combat post must carry `Порядок ходов:`;
@@ -71,6 +73,9 @@ INTRO = (
 )
 
 ROLL_LINE = re.compile(r"(?i)\bd20\b[^\n]*=\s*\d+")
+OOC_MARK = re.compile(r"(?i)\[OOC\]")
+# A paragraph is what Markdown renders as one line: a single newline is soft.
+PARAGRAPH = re.compile(r"(?:\r?\n[ \t]*){2,}")
 
 
 def _word(name: str) -> re.Pattern:
@@ -141,6 +146,11 @@ def scan_text(text: str, module: Path | None = None, *, stage: str = "scene",
     for code, pattern, message in STYLE:
         if pattern.search(text):
             add("error", code, message)
+
+    if any(len(OOC_MARK.findall(para)) > 1 for para in PARAGRAPH.split(text)):
+        add("error", "ooc_crowded",
+            "несколько [OOC] в одном абзаце — собери их в один блок или "
+            "раздели пустой строкой (одиночный перенос склеивается в строку)")
 
     if re.search(r"(?i)\[OOC\]", text) and not ROLL_LINE.search(text):
         # A bare "[OOC] Бросков нет" is caught by `no_roll`; rules/action-economy

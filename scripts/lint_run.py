@@ -12,6 +12,7 @@ their journals. This linter looks for the defects that still slip through:
   * STATE.md clocks that lag behind the faction moves PLAN.md marks "сработало";
   * PLAN.md faction moves still marked "не сработало" (review prompt);
   * KNOWLEDGE.md rows with empty trigger/speak columns;
+  * a hidden roll in ROLLS.md that never reached a `[hidden]` block in TRANSCRIPT.md;
   * an unclosed `[hidden]` block in TRANSCRIPT.md;
   * scene numbers that go backwards and marker-to-marker time jumps;
   * `ROLLS #N` cross-references that point at a different check;
@@ -40,7 +41,7 @@ for _s in (sys.stdout, sys.stderr):
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from gmdata import parse_tables, read_text  # noqa: E402
+from gmdata import parse_tables, parse_ts, read_text  # noqa: E402
 
 
 class Report:
@@ -292,6 +293,61 @@ def check_hidden_blocks(module: pathlib.Path, rep: Report) -> None:
             f"TRANSCRIPT.md: line {n}: '[hidden]' block never closed; "
             f"everything after it reads as hidden. Add '[/hidden]' right after "
             f"the roll, or use 'deliver.py' to emit balanced blocks")
+
+
+def _hidden_blocks(text: str) -> str:
+    """Only line-delimited blocks; the header mentions `[hidden]` inline."""
+    return "\n".join(re.findall(r"(?ms)^\s*\[hidden\]\s*$(.*?)^\s*\[/hidden\]\s*$",
+                                text, flags=re.I))
+
+
+def check_hidden_rolls_logged(module: pathlib.Path, rep: Report) -> None:
+    """Every hidden ROLLS row must be replayed in a TRANSCRIPT [hidden] block."""
+    t, _ = _rolls_table(module)
+    path = module / "TRANSCRIPT.md"
+    if t is None or not path.exists():
+        return
+    h = t["header"]
+    i_id = _col(h, "#")
+    i_who = _col(h, "кто")
+    i_check = _col(h, "проверка")
+    i_roll = _col(h, "бросок")
+    i_mod = _col(h, "мод")
+    i_total = _col(h, "итог")
+    i_secret = _col(h, "скрытый")
+    i_result = _col(h, "результат")
+    hidden_rows = []
+    for r in t["rows"]:
+        if not any(c.strip() for c in r):
+            continue
+        if _cell(r, i_secret).strip().lower() in ("", "открытый", "open"):
+            continue
+        # Damage rows have no d20; the attack/check row carries the roll.
+        if not _cell(r, i_roll).strip() or _cell(r, i_roll).strip() == "—":
+            continue
+        if not _cell(r, i_result).strip():
+            continue
+        hidden_rows.append(r)
+    if not hidden_rows:
+        return
+    hidden_text = _hidden_blocks(read_text(path))
+    if not hidden_text.strip():
+        rep.error(
+            f"ROLLS.md: {len(hidden_rows)} hidden roll(s), but TRANSCRIPT.md has "
+            "no '[hidden] … [/hidden]' block. Duplicate them with "
+            "`note.py hidden --text-file <file>` (or paste deliver.py's block).")
+        return
+    for r in hidden_rows:
+        roll_cell = _cell(r, i_roll)
+        total = _cell(r, i_total)
+        pat = _roll_pattern(roll_cell, _cell(r, i_mod), total)
+        if pat is None:
+            continue
+        if not pat.search(hidden_text):
+            rep.error(
+                f"ROLLS #{_cell(r, i_id)}: hidden roll not duplicated in "
+                f"TRANSCRIPT [hidden] block — {_cell(r, i_check)} "
+                f"({roll_cell} {_cell(r, i_mod)} = {total})")
 
 
 def _markers(module: pathlib.Path) -> list[dict]:
@@ -645,6 +701,217 @@ def _hero_from_manifest(module: pathlib.Path) -> str:
     return ""
 
 
+def _sheet_path(module: pathlib.Path) -> pathlib.Path | None:
+    folders = [module]
+    if (module.parent / "player-view").is_dir():
+        folders.append(module.parent)
+    for folder in folders:
+        for path in sorted(folder.glob("*.md")):
+            if path.name in _NON_HERO:
+                continue
+            if re.search(r"^#\s+\S", read_text(path), re.MULTILINE):
+                return path
+    return None
+
+
+MARKER_RE = re.compile(
+    r"^<!--\s*@\s*(d\d+\s+\d{1,2}:\d{2})\s*\|\s*(\S+)\s*\|\s*scene\s*(\S+)\s*"
+    r"\|\s*(.*?)\s*-->$")
+
+
+def _dm_blocks(text: str) -> list[dict]:
+    """DM blocks only (fiction + OOC), markers kept for the report."""
+    visible = _visible_transcript(text)
+    blocks: list[dict] = []
+    cur: dict | None = None
+    for line in visible.splitlines():
+        m = MARKER_RE.match(line.strip())
+        if m:
+            if cur and cur["lines"]:
+                blocks.append(cur)
+            cur = {"at": m.group(1), "place": m.group(2),
+                   "scene": m.group(3), "who": m.group(4), "lines": []}
+            continue
+        if cur is None:
+            continue
+        if line.startswith("**Игрок:**"):
+            # The player line comes before the DM reply inside the same marker;
+            # keep `cur` so the DM text that follows is still collected.
+            continue
+        if line.startswith("**ДМ:**"):
+            cur["lines"].append(line[len("**ДМ:**"):].strip())
+        elif cur["lines"]:
+            cur["lines"].append(line)
+    if cur and cur["lines"]:
+        blocks.append(cur)
+    for b in blocks:
+        b["text"] = "\n".join(b.pop("lines"))
+    return blocks
+
+
+def check_player_facing(module: pathlib.Path, rep: Report) -> None:
+    """Style and unknown-name leaks in the DM blocks (the outbox gate)."""
+    transcript = module / "TRANSCRIPT.md"
+    if not transcript.exists():
+        return
+    try:
+        from lint_send import gated_names, scan_text
+    except Exception as exc:  # pragma: no cover - import guard
+        rep.warn(f"player-facing check skipped: {exc}")
+        return
+    gated = gated_names(module)
+    seen: set[str] = set()
+    for block in _dm_blocks(read_text(transcript)):
+        for sev, code, msg in scan_text(block["text"], module, gated=gated):
+            if code == "name_unknown":
+                m = re.search(r"«(.+?)»", msg)
+                key = f"name:{m.group(1) if m else msg}"
+            else:
+                key = f"{code}:{msg}"
+            if key in seen:
+                continue
+            seen.add(key)
+            rep.warn(f"TRANSCRIPT {block['at']} scene {block['scene']}: "
+                     f"[{code}] {msg}")
+
+
+def check_level_flag(module: pathlib.Path, rep: Report) -> None:
+    state = module / "STATE.md"
+    sheet = _sheet_path(module)
+    if not state.exists() or not sheet:
+        return
+    m1 = re.search(r"(?m)^\s*-?\s*`?rd_level`?\s*:\s*(\d+)", read_text(state))
+    m2 = re.search(r"\*\*Класс:\*\*\s*\S+\s+(\d+)", read_text(sheet))
+    if m1 and m2 and int(m1.group(1)) != int(m2.group(1)):
+        rep.warn(f"STATE rd_level={m1.group(1)}, sheet says level "
+                 f"{m2.group(1)} — patch the flag")
+
+
+def check_moves_after_scene(module: pathlib.Path, rep: Report) -> None:
+    transcript = module / "TRANSCRIPT.md"
+    moves = module / "state" / "MOVES.md"
+    if not moves.exists():
+        moves = module / "MOVES.md"
+    if not transcript.exists() or not moves.exists():
+        return
+    last: dict[str, tuple[int, str]] = {}
+    for block in _dm_blocks(read_text(transcript)):
+        at = parse_ts(block["at"])
+        for who in block["who"].split(","):
+            who = who.strip()
+            if who.startswith("npc-"):
+                if who not in last or at > last[who][0]:
+                    last[who] = (at, block["at"])
+    for line in read_text(moves).splitlines():
+        m = re.match(r"^-\s+(d\d+\s+\d{1,2}:\d{2})\s+—\s+(npc-\S+):\s*"
+                     r"\[(move|fix|void)\]", line)
+        if not m:
+            continue
+        npc, at_s, kind = m.group(2), m.group(1), m.group(3)
+        if npc not in last:
+            continue
+        at = parse_ts(at_s)
+        if at > last[npc][0]:
+            rep.warn(f"{npc}: {kind} at {at_s}, but its last scene marker is "
+                     f"{last[npc][1]} — pass `where {kind} --at` with the "
+                     f"event time")
+
+
+def check_clue_found(module: pathlib.Path, rep: Report) -> None:
+    """Scene clues that appear in the fiction but never reached 'Найдено'."""
+    clue_map = module / "CLUE-MAP.md"
+    transcript = module / "TRANSCRIPT.md"
+    scenes_dir = module / "registry" / "scenes"
+    if not clue_map.exists() or not transcript.exists() or not scenes_dir.exists():
+        return
+    text = read_text(clue_map)
+    found_text = ""
+    m = re.search(r"(?ms)^##\s+Найдено\s*(.*)$", text)
+    if m:
+        found_text = m.group(1).lower()
+    facts: list[str] = []
+    for table in parse_tables(text):
+        heads = [h.strip().lower() for h in table["header"]]
+        if not any(h.startswith("факт") for h in heads):
+            continue
+        i = next(i for i, h in enumerate(heads) if h.startswith("факт"))
+        for row in table["rows"]:
+            if i < len(row) and row[i].strip() and row[i].strip() not in ("—", "-"):
+                facts.append(row[i].strip())
+    scene_text: dict[str, str] = {}
+    for block in _dm_blocks(read_text(transcript)):
+        scene_text[block["scene"]] = (scene_text.get(block["scene"], "")
+                                       + "\n" + block["text"])
+    for path in sorted(scenes_dir.glob("*.md")):
+        body = read_text(path)
+        num = re.search(r"(?m)^number:\s*(\d+)", body)
+        clue = re.search(r"\*\*Улика:\*\*\s*(.+)", body)
+        if not num or not clue:
+            continue
+        scene = num.group(1)
+        for raw in re.split(r"[;；]", clue.group(1)):
+            title = raw.strip(" .—–-")
+            if not title or title in ("—", "-"):
+                continue
+            norm = title.lower()
+            matched = None
+            for fact in facts:
+                fl = fact.lower()
+                if (norm == fl or (len(norm) >= 8 and fl.startswith(norm))
+                        or (len(fl) >= 8 and norm.startswith(fl))):
+                    matched = fact
+                    break
+            if not matched:
+                # The scene card often summarises the clue in different words;
+                # only exact/prefix matches against CLUE-MAP are auditable.
+                continue
+            if matched.lower() in found_text:
+                continue
+            words = re.findall(r"[\wА-Яа-яЁё-]+", matched)
+            key = words[-1].lower() if words else ""
+            if len(key) < 4 or key not in scene_text.get(scene, "").lower():
+                continue
+            rep.warn(f"scene {scene}: clue «{matched}» appears in the log but "
+                     f"is not in CLUE-MAP → Найдено")
+
+
+def check_epilogue(module: pathlib.Path, rep: Report) -> None:
+    state = module / "STATE.md"
+    if not state.exists():
+        return
+    if "модуль закрыт" not in read_text(state).lower():
+        return
+    transcript = module / "TRANSCRIPT.md"
+    if transcript.exists() and re.search(r"(?m)^##\s+Эпилог\b",
+                                         read_text(transcript)):
+        return
+    for name in ("EPILOGUE.md", "state/EPILOGUE.md"):
+        path = module / name
+        if path.exists():
+            return
+    rep.warn("модуль закрыт, но в TRANSCRIPT нет блока «## Эпилог» — "
+             "вопросы и ответ игрока не записаны")
+
+
+def check_sheet_status(module: pathlib.Path, rep: Report) -> None:
+    state = module / "STATE.md"
+    sheet = _sheet_path(module)
+    if not state.exists() or not sheet:
+        return
+    if "модуль закрыт" in read_text(state).lower() and "идёт" in read_text(sheet):
+        rep.warn(f"{sheet.name}: кампания «идёт», а модуль закрыт — обнови лист")
+
+
+def check_deviations_journal(module: pathlib.Path, rep: Report) -> None:
+    path = module / "DEVIATIONS.md"
+    if not path.exists():
+        return
+    n = len(re.findall(r"(?m)^\|\s*\d+\s*\|", read_text(path)))
+    if n > 3:
+        rep.warn(f"DEVIATIONS: {n} строк (лимит 0–3) — закрой или перенеси "
+                 f"стиль/правила в SESSION-ZERO; close.py заблокирует модуль")
+
+
 def main(argv: list | None = None) -> int:
     p = argparse.ArgumentParser(description="Post-run content linter")
     p.add_argument("--module", required=True)
@@ -662,6 +929,7 @@ def main(argv: list | None = None) -> int:
     check_last_line(module, rep)
     check_start_placeholders(module, rep)
     check_hidden_blocks(module, rep)
+    check_hidden_rolls_logged(module, rep)
     check_scene_order(module, rep)
     check_marker_gaps(module, rep)
     check_roll_refs(module, rep)
@@ -676,6 +944,13 @@ def main(argv: list | None = None) -> int:
     check_knowledge(module, rep)
     check_combat(module, rep)
     check_newlines(module, rep)
+    check_player_facing(module, rep)
+    check_level_flag(module, rep)
+    check_moves_after_scene(module, rep)
+    check_clue_found(module, rep)
+    check_epilogue(module, rep)
+    check_sheet_status(module, rep)
+    check_deviations_journal(module, rep)
 
     if args.json:
         print(json.dumps({"errors": rep.errors, "warnings": rep.warnings,

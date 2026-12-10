@@ -388,9 +388,23 @@ class TimeStore:
         if new_min < old_min and not force:
             raise GmError(f"time cannot go backwards: {format_ts(old_min)} → {format_ts(new_min)}; use --force")
         self._write(new_min)
-        append_line(self.log, f"- {format_ts(new_min)} — set: {format_ts(old_min)} → "
-                              f"{format_ts(new_min)}" + (f" ({reason})" if reason else ""),
-                    "TIME-LOG")
+        if new_min >= old_min:
+            delta = new_min - old_min
+            append_line(
+                self.log,
+                f"- {format_ts(old_min)} → {format_ts(new_min)} "
+                f"(+{format_duration(delta)}) — set: {reason or 'set'}",
+                "TIME-LOG",
+            )
+        else:
+            # A backward correction is not an in-fiction segment; keep it
+            # visible but out of the segment chain (`--force` only).
+            append_line(
+                self.log,
+                f"- {format_ts(new_min)} — set (назад): {format_ts(old_min)} → "
+                f"{format_ts(new_min)}" + (f" ({reason})" if reason else ""),
+                "TIME-LOG",
+            )
         return self.load()
 
     def advance(self, hours: int = 0, minutes: int = 0, reason: str = "",

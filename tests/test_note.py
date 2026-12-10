@@ -41,6 +41,33 @@ class NoteTest(unittest.TestCase):
         self.assertIn("**Игрок:** подхожу", text)
         self.assertIn("**ДМ:** он отводит глаза", text)
 
+    def test_intro_is_dm_only_without_fake_player(self):
+        args = SimpleNamespace(at="d3 20:00", place="loc-ford", scene="1",
+                               who="Мунзир", player=None,
+                               dm="Ты стоишь на пепелище.")
+        note.cmd_transcript(args, self.mod)
+        text = (self.mod / "TRANSCRIPT.md").read_text(encoding="utf-8")
+        self.assertIn("**ДМ:** Ты стоишь на пепелище.", text)
+        self.assertNotIn("**Игрок:**", text)
+
+    def test_transcript_reads_dm_file(self):
+        intro = self.mod / "intro.md"
+        # PowerShell's `Set-Content -Encoding UTF8` writes a BOM; drop it.
+        intro.write_text("Привет, Мунзир.\n", encoding="utf-8-sig")
+        args = SimpleNamespace(at="d3 20:00", place="loc-ford", scene="1",
+                               who="Мунзир", player=None, dm=None,
+                               dm_file=str(intro))
+        note.cmd_transcript(args, self.mod)
+        text = (self.mod / "TRANSCRIPT.md").read_text(encoding="utf-8")
+        self.assertIn("**ДМ:** Привет, Мунзир.", text)
+        self.assertNotIn("\ufeff", text)
+
+    def test_lossy_cyrillic_is_rejected(self):
+        with self.assertRaises(note.GmError):
+            note._guard_lossy("?????? ???, ?????????", "--dm")
+        self.assertEqual(note._guard_lossy("Что делаешь?", "--dm"),
+                         "Что делаешь?")
+
     def test_transcript_rejects_unknown_npc(self):
         args = SimpleNamespace(at="d3 20:00", place="loc-ford", scene="3",
                                who="Мунзир,npc-ghost", player="иду", dm=None)

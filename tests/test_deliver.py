@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Tests for scripts/deliver.py: batch rolls -> open/hidden blocks + ROLLS."""
+import json
 import pathlib
 import sys
 import tempfile
@@ -70,6 +71,28 @@ class DeliverTest(unittest.TestCase):
         self.assertEqual(len(result["hidden"]), 1)
         self.assertTrue(result["warnings"])
         self.assertIn("forced hidden", result["warnings"][0])
+
+    def test_split_dir_writes_open_hidden_and_json(self):
+        inp = pathlib.Path(self.tmp.name) / "rolls.json"
+        inp.write_text(json.dumps({
+            "scene": "2",
+            "rolls": [
+                {"who": "Мунзир", "side": "pc", "kind": "attack",
+                 "check": "Атака", "notation": "d20+5", "dc": 13,
+                 "dmg": "1d12+3"},
+                {"who": "Волк", "side": "monster", "kind": "attack",
+                 "check": "Укус", "notation": "d20+4", "dc": 14,
+                 "dmg": "2d4+2"},
+            ],
+        }, ensure_ascii=False), encoding="utf-8")
+        out = pathlib.Path(self.tmp.name) / "out"
+        rc = deliver.main(["--log", str(self.log), "--input", str(inp),
+                           "--split-dir", str(out)])
+        self.assertEqual(rc, 0)
+        self.assertTrue((out / "open.md").read_text(encoding="utf-8").strip())
+        self.assertTrue((out / "hidden.md").read_text(encoding="utf-8").strip())
+        data = json.loads((out / "rolls.json").read_text(encoding="utf-8"))
+        self.assertTrue(data["open"] and data["hidden"])
 
 
 if __name__ == "__main__":

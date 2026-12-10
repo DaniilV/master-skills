@@ -64,7 +64,10 @@ def read_text(path) -> str:
     path = pathlib.Path(path)
     raw = path.read_bytes()
     try:
-        return raw.decode("utf-8")
+        text = raw.decode("utf-8")
+        # Windows PowerShell's `Set-Content -Encoding UTF8` writes a BOM.
+        # A BOM is not content: strip it so `--*-file` input round-trips cleanly.
+        return text.lstrip("\ufeff")
     except UnicodeDecodeError:
         pass
 
@@ -89,4 +92,4 @@ def read_text(path) -> str:
             f"{path}: bytes decode as {legacy} but do not round-trip — "
             "refusing to read"
         ) from None
-    return text
+    return text.lstrip("\ufeff")

@@ -28,6 +28,7 @@ for _s in (sys.stdout, sys.stderr):
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import inventory as invmod  # noqa: E402
+from slugify import english_item_base, slugify  # noqa: E402
 from gmdata import (GmError, Registry, TimeStore, atomic_write, format_ts,
                     parse_ts, parse_tables, read_text, render_table)  # noqa: E402
 
@@ -271,14 +272,40 @@ def cmd_move(args, module: Path) -> dict:
     rec = rows.get(args.id)
     if rec is None:
         raise GmError(f"item not found: {args.id}")
-    if args.qty not in (None, rec["qty"]):
-        raise GmError("partial item movement is not supported yet; move the whole stack")
     place = args.place or _default_place(args.owner)
     if args.owner == "none" and not args.place:
         raise GmError("--place is required when owner=none: loc-... or unknown")
     _check_target(module, args.owner, place)
     at, _ = _at(module, args.at)
     src = _target(rec["owner"], rec["place"])
+    qty = args.qty
+
+    if qty is not None and qty != rec["qty"]:
+        if qty < 1:
+            raise GmError("--qty must be positive")
+        if qty > rec["qty"]:
+            raise GmError(f"cannot move {qty}; only {rec['qty']} in the stack")
+        # Partial stack: one row cannot live in two places. Split off a new
+        # row (same name, same id family) and leave the remainder where it was.
+        new_id = _split_id(rows, rec["id"])
+        part = dict(rec)
+        part.update({"id": new_id, "qty": qty,
+                     "owner": args.owner, "place": place})
+        rec["qty"] -= qty
+        rows[new_id] = part
+        write_items(module, rows)
+        led = read_ledger(module)
+        _append(module, led, at=at, scene=args.scene, what=rec["id"],
+                qty=f"-{qty}", src=src, dst=src, left=str(rec["qty"]),
+                reason=f"{args.reason or 'move'} (часть → {new_id})")
+        _append(module, led, at=at, scene=args.scene, what=new_id,
+                qty=f"+{qty}", src=src, dst=_target(args.owner, place),
+                left=str(qty),
+                reason=f"split from {rec['id']}: {args.reason or 'move'}")
+        return {"command": "items move", "item": rec["id"],
+                "split": new_id, "left": rec["qty"],
+                "record": part, "source": rec}
+
     rec["owner"], rec["place"] = args.owner, place
     write_items(module, rows)
     led = read_ledger(module)
@@ -286,6 +313,13 @@ def cmd_move(args, module: Path) -> dict:
             qty=str(rec["qty"]), src=src, dst=_target(args.owner, place),
             left=str(rec["qty"]), reason=args.reason or "move")
     return {"command": "items move", "item": args.id, "record": rec}
+
+
+def _split_id(rows: dict, base: str) -> str:
+    n = 1
+    while f"{base}-{n}" in rows:
+        n += 1
+    return f"{base}-{n}"
 
 
 def cmd_remove(args, module: Path) -> dict:
@@ -361,27 +395,89 @@ def cmd_money(args, module: Path) -> dict:
     return {"command": "items money", "amount": args.amount, "left": new}
 
 
+def _read_id_map(path: str | None) -> dict[str, str]:
+    """Read `Name|english-base` lines (UTF-8). Blank/comment lines are skipped."""
+    if not path:
+        return {}
+    text = read_text(Path(path))
+    out = {}
+    for lineno, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "|" in line:
+            name, base = line.split("|", 1)
+        elif "=" in line:
+            name, base = line.split("=", 1)
+        else:
+            raise GmError(f"id-map line {lineno}: expected 'Имя|english-base'")
+        name, base = name.strip(), base.strip().lower()
+        if not name or not base:
+            raise GmError(f"id-map line {lineno}: both name and base are required")
+        base = re.sub(r"[^a-z0-9-]+", "-", base).strip("-")
+        if not base:
+            raise GmError(f"id-map line {lineno}: base has no [a-z0-9-]")
+        out[name.casefold()] = base
+    return out
+
+
+def _next_item_number(rows: dict[str, dict], width: int) -> int:
+    """Global counter, so the suffix is unique even if two bases are the same."""
+    top = 0
+    for iid in rows:
+        m = re.search(r"-(\d+)$", iid)
+        if m:
+            top = max(top, int(m.group(1)))
+    return top + 1
+
+
+def _make_item_id(base: str, number: int, prefix: str, width: int) -> str:
+    base = slugify(base, fallback="item")
+    if prefix and base.startswith(prefix):
+        base = base[len(prefix):]
+    iid = f"{prefix}{base}-{number:0{width}d}"
+    return re.sub(r"-+", "-", iid).strip("-")
+
+
 def cmd_import_sheet(args, module: Path) -> dict:
-    """SeedITEMS from the existing INVENTORY block of a character sheet."""
+    """Seed ITEMS from the existing INVENTORY block of a character sheet."""
     sheet = Path(args.sheet).expanduser()
     text = read_text(sheet)
     span = invmod.find_block(text, "")
     if span is None:
         raise GmError(f"no INVENTORY block in {sheet}")
     inv = invmod.parse_block(text[span.body_start:span.body_end])
+    if getattr(args, "draft_id_map", None):
+        path = Path(args.draft_id_map)
+        lines = [f"{item.name}|" for item in inv.items]
+        atomic_write(path, "\n".join(lines) + ("\n" if lines else ""))
+        return {"command": "items import-sheet", "draft_id_map": str(path),
+                "items": len(lines)}
+    id_map = _read_id_map(getattr(args, "id_map", None))
+    prefix = getattr(args, "id_prefix", "")
+    if prefix is None:
+        prefix = ""
+    width = int(getattr(args, "id_width", 3) or 3)
     rows = read_items(module)
     at, _ = _at(module, args.at)
     added = 0
+    next_number = _next_item_number(rows, width)
     # Keep existing items; match by name+owner to avoid duplicates.
     by_name = {(r["name"].casefold(), r["owner"]): r for r in rows.values()}
     for item in inv.items:
         key = (item.name.casefold(), args.owner)
         if key in by_name:
             continue
-        n = 1
-        while f"item-{n:04d}" in rows:
-            n += 1
-        iid = f"item-{n:04d}"
+        base = (id_map.get(item.name.casefold())
+                or english_item_base(item.name)
+                or slugify(item.name))
+        iid = _make_item_id(base, next_number, prefix, width)
+        while iid in rows:
+            next_number += 1
+            iid = _make_item_id(base, next_number, prefix, width)
+        next_number += 1
+        if not ITEM_ID_RE.match(iid):
+            raise GmError(f"generated bad item id {iid!r} for {item.name!r}")
         rec = {"id": iid, "name": item.name, "type": "misc",
                "owner": args.owner, "place": args.place, "qty": item.qty,
                "charges": str(item.charges) if item.charges is not None else "",
@@ -645,6 +741,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--sheet", required=True)
     s.add_argument("--owner", default="pc")
     s.add_argument("--place", default="carried")
+    s.add_argument("--id-map", help="UTF-8 file: 'Имя|english-base' per line")
+    s.add_argument("--id-prefix", default="",
+                   help="id prefix; default '' gives sword-001, 'item-' gives item-sword-001")
+    s.add_argument("--id-width", type=int, default=3,
+                   help="numeric suffix width (default 3: sword-001)")
+    s.add_argument("--draft-id-map", help="write 'Имя|' lines and exit")
     s.set_defaults(func=cmd_import_sheet)
 
     s = sub.add_parser("list")
@@ -685,6 +787,8 @@ def render(obj: dict) -> str:
     if cmd == "items money":
         return f"money: {obj['amount']:+d} мм; left {obj['left']} мм"
     if cmd == "items import-sheet":
+        if "draft_id_map" in obj:
+            return f"draft id map: {obj['items']} names -> {obj['draft_id_map']}"
         return f"imported: {obj['added']} records from {obj['sheet']}"
     if cmd == "items list":
         if not obj["items"]:

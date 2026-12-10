@@ -6,6 +6,12 @@ note.py — append-only writers for the three prose logs.
         --at "d3 20:00" --place loc-ford --scene 3 --who "Мунзир,npc-tobin" \
         --player "подхожу к Тобину" --dm "он отводит глаза"
 
+    # Intro / recap / scene opening: no player line. Use a file (UTF-8) for
+    # long prose; do not pipe Cyrillic through Windows PowerShell.
+    python scripts/note.py --module <module> transcript \
+        --at "d0 18:00" --place loc-camp --scene 1 --who "Мунзир" \
+        --dm-file intro.md
+
     python scripts/note.py --module <module> chronicle \
         --date "день 3 — брод" --text "Верёвку вернули; Хельга дала ночлег."
 
@@ -54,6 +60,67 @@ def _atomic(path: Path, text: str) -> None:
     tmp.replace(path)
 
 
+def _read_stdin_text() -> str:
+    """Read stdin as UTF-8, never as the Windows console codepage."""
+    try:
+        return sys.stdin.buffer.read().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise GmError(
+            "stdin is not UTF-8; do not pipe Cyrillic through Windows PowerShell. "
+            "Use --player-file/--dm-file/--text-file, or set "
+            "$OutputEncoding = [System.Text.UTF8Encoding]::new($false) first."
+        ) from exc
+
+
+def _guard_lossy(text: str, label: str, allow_lossy: bool = False) -> str:
+    """Refuse text whose Cyrillic was already replaced by '?' before we saw it.
+
+    PowerShell 5.1 pipes a native command's stdin as ASCII by default, so
+    `'Привет' | python note.py ... --dm -` arrives here as `??????`. The bytes
+    are valid UTF-8 at this point; the damage cannot be undone, only stopped.
+    """
+    if "\ufffd" in text:
+        raise GmError(
+            f"{label}: text contains U+FFFD (decoded with replacement). "
+            "Fix the source and re-run; do not write a lossy log."
+        )
+    if allow_lossy:
+        return text
+    questions = text.count("?")
+    if questions >= 4 and questions / max(1, len(text)) >= 0.15:
+        raise GmError(
+            f"{label}: looks like lost Cyrillic ({questions} '?' of {len(text)} "
+            "characters). PowerShell pipes default to ASCII. Use "
+            "--player-file/--dm-file/--text-file (UTF-8), or set "
+            "$OutputEncoding = [System.Text.UTF8Encoding]::new($false). "
+            "If the question marks are intentional, pass --allow-lossy."
+        )
+    return text
+
+
+def _text_arg(value, file_value, label: str, *, required: bool = False,
+              allow_lossy: bool = False) -> str:
+    """Take text from an argument, a UTF-8 file, or UTF-8 stdin."""
+    if (value not in (None, "")) and file_value:
+        raise GmError(f"{label}: use either the text or its --*-file form, not both")
+    if value == "-" and file_value == "-":
+        raise GmError(f"{label}: stdin can only be read once")
+    if file_value == "-":
+        raw = _read_stdin_text()
+    elif file_value:
+        raw = read_text(Path(file_value))
+    elif value == "-":
+        raw = _read_stdin_text()
+    else:
+        raw = value or ""
+    raw = raw.lstrip("\ufeff")
+    if required and not raw.strip():
+        raise GmError(f"{label} is required ('-' reads stdin)")
+    if not raw.strip():
+        return ""
+    return _guard_lossy(raw.strip(), label, allow_lossy)
+
+
 def _now(module: Path) -> str:
     return format_ts(TimeStore(module).now())
 
@@ -86,14 +153,42 @@ def cmd_transcript(args, module: Path) -> dict:
         if (module / "registry").exists():
             raise GmError(f"unknown place: {args.place}") from None
     who = _who(args, module)
-    player = sys.stdin.read() if args.player == "-" else (args.player or "")
-    if not player.strip():
-        raise GmError("--player is required ('-' reads stdin)")
+    allow_lossy = bool(getattr(args, "allow_lossy", False))
+    player = _text_arg(getattr(args, "player", None),
+                       getattr(args, "player_file", None),
+                       "--player", allow_lossy=allow_lossy)
+    dm = _text_arg(getattr(args, "dm", None),
+                   getattr(args, "dm_file", None),
+                   "--dm", allow_lossy=allow_lossy)
+    if not player and not dm:
+        raise GmError("give --player/--player-file or --dm/--dm-file")
+    if dm:
+        if re.search(r"(?i)\[/?hidden\]", dm):
+            raise GmError("--dm/--dm-file contains [hidden]; use `note.py hidden` "
+                          "for hidden rolls, never the player-facing text")
+        if "<!-- @" in dm:
+            raise GmError("--dm/--dm-file contains a transcript marker; "
+                          "the marker is added by this command")
+        if "**Игрок:**" in dm:
+            raise GmError("--dm/--dm-file contains **Игрок:**; the player line "
+                          "goes through --player/--player-file")
+        if not getattr(args, "skip_lint", False):
+            from lint_send import gated_names, scan_text
+            issues = scan_text(dm, module,
+                               stage=getattr(args, "stage", "scene"),
+                               gated=gated_names(module))
+            errors = [msg for sev, _code, msg in issues if sev == "error"]
+            if errors:
+                raise GmError(
+                    "player-facing text failed lint_send: "
+                    + "; ".join(errors)
+                    + " (fix the outbox; --skip-lint only for log repair)")
     marker = f"<!-- @ {at} | {args.place} | scene {args.scene or '?'} | {who} -->"
-    block = marker + "\n**Игрок:** " + player.strip() + "\n"
-    if args.dm:
-        dm = sys.stdin.read() if args.dm == "-" else args.dm
-        block += "**ДМ:** " + dm.strip() + "\n"
+    block = marker + "\n"
+    if player:
+        block += "**Игрок:** " + player + "\n"
+    if dm:
+        block += "**ДМ:** " + dm + "\n"
     path = module / "TRANSCRIPT.md"
     text = read_or_empty(path)
     if not text.strip():
@@ -129,10 +224,12 @@ def _insert_in_section(text: str, heading: str, lines: list[str]) -> str:
 def cmd_chronicle(args, module: Path) -> dict:
     if not args.date:
         raise GmError("--date is required, e.g. 'день 3 — брод'")
-    texts = args.text or []
+    allow_lossy = bool(getattr(args, "allow_lossy", False))
+    texts = [_guard_lossy(t, "--text", allow_lossy) for t in (args.text or [])]
     if args.text_file:
-        raw = sys.stdin.read() if args.text_file == "-" else read_text(Path(args.text_file))
-        texts += [l.strip("- ").strip() for l in raw.splitlines() if l.strip()]
+        raw = _read_stdin_text() if args.text_file == "-" else read_text(Path(args.text_file))
+        texts += [_guard_lossy(l.strip("- ").strip(), "--text-file", allow_lossy)
+                  for l in raw.splitlines() if l.strip()]
     if not texts:
         raise GmError("--text (repeatable) or --text-file is required")
     path = module / "CHRONICLE.md"
@@ -170,9 +267,12 @@ def _append_table_row(text: str, row: list[str]) -> str:
 
 
 def cmd_knowledge(args, module: Path) -> dict:
+    allow_lossy = bool(getattr(args, "allow_lossy", False))
     if not args.fact:
         raise GmError("--fact is required")
-    trigger = (args.trigger or "").strip()
+    fact = _guard_lossy(args.fact, "--fact", allow_lossy)
+    trigger = _guard_lossy((args.trigger or "").strip(), "--trigger", allow_lossy)
+    source = _guard_lossy((args.source or "").strip(), "--source", allow_lossy)
     if not trigger:
         raise GmError("--trigger is required: 'доверие' and 'дело' are not triggers")
     if trigger.lower() in ("доверие", "дело", "если спросят"):
@@ -196,7 +296,7 @@ def cmd_knowledge(args, module: Path) -> dict:
                 "| Факт | Тип | Кто из НПЦ знает | Откуда | С какого момента | "
                 "Можно ли говорить | Триггер |\n"
                 "|---|---|---|---|---|---|---|\n")
-    row = [args.fact, args.type, who, args.source or "", args.since or "",
+    row = [fact, args.type, who, source, args.since or "",
            args.can_say, trigger]
     _atomic(path, _append_table_row(text, row))
     return {"command": "note knowledge", "path": str(path), "fact": args.fact,
@@ -204,9 +304,10 @@ def cmd_knowledge(args, module: Path) -> dict:
 
 
 def cmd_hidden(args, module: Path) -> dict:
-    payload = sys.stdin.read() if args.text == "-" else (args.text or "")
-    if not payload.strip():
-        raise GmError("--text is required ('-' reads stdin)")
+    payload = _text_arg(getattr(args, "text", None),
+                        getattr(args, "text_file", None),
+                        "--text", required=True,
+                        allow_lossy=bool(getattr(args, "allow_lossy", False)))
     path = module / "TRANSCRIPT.md"
     text = read_or_empty(path)
     if not text.strip():
@@ -242,18 +343,32 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--place", required=True, help="loc-id")
     t.add_argument("--scene", help="scene number/id")
     t.add_argument("--who", required=True, help="PC name and npc-<id>s, comma-separated")
-    t.add_argument("--player", required=True, help="verbatim player text; '-' for stdin")
-    t.add_argument("--dm", help="DM reply text; '-' for stdin")
+    t.add_argument("--player", help="verbatim player text; '-' for stdin (UTF-8)")
+    t.add_argument("--player-file", help="UTF-8 file with player text; '-' for stdin")
+    t.add_argument("--dm", help="DM reply text; '-' for stdin (UTF-8)")
+    t.add_argument("--dm-file", help="UTF-8 file with DM text; '-' for stdin")
+    t.add_argument("--allow-lossy", action="store_true",
+                   help="write text even if it looks like lost Cyrillic")
+    t.add_argument("--stage", choices=["scene", "combat", "close", "final"],
+                   default="scene",
+                   help="lint_send stage: combat needs 'Порядок ходов:'")
+    t.add_argument("--skip-lint", action="store_true",
+                   help="skip lint_send (only for repairing an existing log)")
     t.set_defaults(func=cmd_transcript)
 
     h = sub.add_parser("hidden", help="append a [hidden] block to TRANSCRIPT")
-    h.add_argument("--text", required=True, help="text; '-' for stdin")
+    h.add_argument("--text", help="text; '-' for stdin (UTF-8)")
+    h.add_argument("--text-file", help="UTF-8 file with text; '-' for stdin")
+    h.add_argument("--allow-lossy", action="store_true",
+                   help="write text even if it looks like lost Cyrillic")
     h.set_defaults(func=cmd_hidden)
 
     c = sub.add_parser("chronicle", help="append scene lines")
     c.add_argument("--date", required=True, help="section title, e.g. 'день 3 — брод'")
     c.add_argument("--text", action="append", help="one line; repeatable")
     c.add_argument("--text-file", help="file with lines, or '-' for stdin")
+    c.add_argument("--allow-lossy", action="store_true",
+                   help="write text even if it looks like lost Cyrillic")
     c.set_defaults(func=cmd_chronicle)
 
     k = sub.add_parser("knowledge", help="append a KNOWLEDGE row")
@@ -265,6 +380,8 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--can-say", default="да", choices=("да", "нет", "торг", "позже"))
     k.add_argument("--trigger", required=True,
                    help="question or observable event; 'доверие' is not a trigger")
+    k.add_argument("--allow-lossy", action="store_true",
+                   help="write text even if it looks like lost Cyrillic")
     k.set_defaults(func=cmd_knowledge)
     return p
 

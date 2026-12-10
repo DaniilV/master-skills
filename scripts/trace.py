@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,6 +23,8 @@ for _s in (sys.stdout, sys.stderr):
         _s.reconfigure(encoding="utf-8")
     except Exception:
         pass
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 TRACE_RE = re.compile(r"^\*\*DM-TRACE:\*\*\s*(\w+)", re.IGNORECASE | re.MULTILINE)
 MODES = ("off", "compact", "debug")
@@ -104,6 +107,77 @@ def cmd_show(args, module: Path) -> dict:
     return out
 
 
+def _run_json(script: str, args: list[str]) -> dict:
+    path = Path(__file__).resolve().parent / script
+    try:
+        p = subprocess.run([sys.executable, str(path), *args],
+                           capture_output=True, text=True, encoding="utf-8")
+    except OSError:
+        return {}
+    try:
+        data = json.loads(p.stdout or "")
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        return {}
+
+
+def _count_rows(text: str, column: str, value: str) -> int:
+    from gmdata import parse_tables
+    n = 0
+    for table in parse_tables(text):
+        heads = [h.strip().lower() for h in table["header"]]
+        if not any(column in h for h in heads):
+            continue
+        i = next(i for i, h in enumerate(heads) if column in h)
+        for row in table["rows"]:
+            if i < len(row) and row[i].strip().lower() == value:
+                n += 1
+    return n
+
+
+def audit(module: Path) -> dict:
+    hero = ""
+    try:
+        from lint_run import _hero_from_sheet
+        hero = _hero_from_sheet(module)
+    except Exception:
+        pass
+    lint_args = ["--module", str(module), "--json"]
+    if hero:
+        lint_args += ["--hero", hero]
+    lint = _run_json("lint_run.py", lint_args)
+    cont = _run_json("continuity.py", ["--module", str(module),
+                                       "--json", "check"])
+    rolls_path = module / "ROLLS.md"
+    transcript = module / "TRANSCRIPT.md"
+    rolls = rolls_path.read_text(encoding="utf-8") if rolls_path.exists() else ""
+    text = transcript.read_text(encoding="utf-8") if transcript.exists() else ""
+    dev = module / "DEVIATIONS.md"
+    dev_text = dev.read_text(encoding="utf-8") if dev.exists() else ""
+    out = {
+        "open": _count_rows(rolls, "скрытый", "открытый"),
+        "hidden": _count_rows(rolls, "скрытый", "скрытый"),
+        "hidden_blocks": len(re.findall(r"(?m)^\s*\[hidden\]\s*$", text)),
+        "order": len(re.findall(r"(?im)^\s*Порядок\s+ходов\s*:", text)),
+        "lint_errors": len(lint.get("errors") or []),
+        "lint_warnings": len(lint.get("warnings") or []),
+        "continuity_blockers": int(cont.get("blockers") or 0),
+        "player_caught": len(re.findall(r"(?i)поймал:\s*player", dev_text)),
+    }
+    out["line"] = (
+        f"open {out['open']}, hidden {out['hidden']}, "
+        f"hidden-blocks {out['hidden_blocks']}, order {out['order']}, "
+        f"lint {out['lint_errors']}/{out['lint_warnings']}, "
+        f"continuity {out['continuity_blockers']}, "
+        f"player-caught {out['player_caught']}")
+    return out
+
+
+def cmd_audit(args, module: Path) -> dict:
+    out = audit(module)
+    return {"command": "trace audit", "audit": out}
+
+
 def cmd_add(args, module: Path) -> dict:
     mode = _mode(module)
     if mode == "off":
@@ -120,6 +194,8 @@ def cmd_add(args, module: Path) -> dict:
         fields.append(("Итог", args.text.strip()))
     if not fields:
         raise GmError("add needs --field and/or --text")
+    if getattr(args, "audit", False):
+        fields.insert(0, ("Аудит", audit(module)["line"]))
     path = _trace_path(module)
     text = _read(path) if path.exists() else (
         f"# DM-TRACE — {module.name}\n\n"
@@ -148,6 +224,8 @@ def render(obj: dict) -> str:
             out.append("")
             out.extend(obj.get("lines") or [])
         return "\n".join(out)
+    if obj["command"] == "trace audit":
+        return "Аудит: " + obj["audit"]["line"]
     return (f"trace add: {obj['id']} ({obj['mode']}) — "
             f"{', '.join(obj['fields'])}\n→ {obj['path']}")
 
@@ -166,7 +244,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--id", help="entry number; default: next")
     s.add_argument("--field", action="append", metavar="KEY=VALUE")
     s.add_argument("--text", help="shortcut for --field 'Итог=...'")
+    s.add_argument("--audit", action="store_true",
+                   help="prepend the computed 'Аудит' line")
     s.set_defaults(func=cmd_add)
+    s = sub.add_parser("audit", help="computed delivery/counts line")
+    s.set_defaults(func=cmd_audit)
     return p
 
 

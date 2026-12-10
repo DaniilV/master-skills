@@ -18,7 +18,7 @@
 4b. **Тотем — не путь.** «Медведь», «Орёл», «Волк» — тотемы внутри Пути тотемного воина, а не отдельные подклассы.
 4c. **Механика — из данных.** Сверяй описания с `systems/dnd5e/data`/SRD, не по памяти: Divine Fury на 3 уровне — 1d6 + 1 (половина уровня), не 1d6+2; Eagle — помеха на атаки **по тебе**, не союзникам.
 5. Обнови лист: HP/максимум, кости хитов, бонус мастерства, фичи, слоты; старого уровня и старых ресурсов быть не должно.
-6. Запиши выбор, бросок и итог в `TRANSCRIPT`/`DM-TRACE`; броски — через `roll.py`.
+6. Запиши выбор, бросок и итог в лог (`note.py transcript`) и `DM-TRACE`; броски — через `roll.py`.
 
 ## Выбор игрока
 
@@ -35,7 +35,7 @@
   `character.py levelup --hp-roll N`.
   Пример: `python scripts\roll.py roll --log "<модуль>\ROLLS.md" --scene "<сцена>" --who "<Hero>" --check "HP на уровне N (d12)" --notation d12`.
 - Если выбрано среднее: `character.py levelup` **без** `--hp-roll`.
-- Выбор и результат запиши в `TRANSCRIPT` (открытый бросок) и `DM-TRACE`;
+- Выбор и результат запиши в лог (открытый бросок) и `DM-TRACE`;
   итог — в лист. Повторный бросок HP не делается.
 
 ## HP на уровне
@@ -49,6 +49,7 @@ roll  = hp roll + CON modifier + per-level bonuses
 
 - d6 → 4, d8 → 5, d10 → 6, d12 → 7 (округление вверх).
 - `per-level bonuses` — Tough (+2), классовая особенность, домашнее правило.
+- `--sheet` читает лист; если `--hp-bonus` не задан и в листе есть «Крепкий»/Tough, добавляет +2 за уровень; `--write` пишет HP, уровень и кость хитов. Не считай HP руками.
 - Не хардкодить фиксированное значение в `SESSION-ZERO` без выбора игрока:
   сначала метод, потом формула, потом запись в лист.
 
@@ -62,6 +63,10 @@ python systems\dnd5e\character.py levelup --class barbarian --from 1 \
 # бросок (сначала открытый d12 через roll.py; 9 — результат кости)
 python systems\dnd5e\character.py levelup --class barbarian --from 1 \
     --hp-roll 9 --con-mod 2 --hp-bonus 2
+
+# с листом: сам найдёт «Крепкий»/Tough, покажет HP; --write обновит HP/уровень/кость
+python systems\dnd5e\character.py levelup --class barbarian --from 1 \
+    --con-mod 2 --sheet "<Hero>.md" --write
 ```
 
 `--hp-roll` — результат **кости хитов**, не итоговая прибавка. `--hp-bonus` —

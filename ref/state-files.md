@@ -43,7 +43,7 @@
     _backup/MANIFEST.md
 ```
 
-`README.md` не создавать. Старые `NPC-CAST.md`, `MAP.md` прозой и `<Hero>/LEDGER.md` — legacy старого слоя: читать можно, новые модули их не создают.
+`README.md` не создавать. Старые `NPC-CAST.md`, `MAP.md` прозой и `<Hero>/LEDGER.md` — legacy старого слоя: читать можно, новые модули их не создают. `SAGA` в legacy-кампании ссылается на `NPC-CAST.md`, а не на `registry/npcs/`.
 
 ## Владельцы
 
@@ -77,13 +77,14 @@
 | `CLUE-MAP.md` | факт → локация/носитель → как найти → цена → что открывает | `build/mystery`, `clue.py found` |
 | `HANDOUTS.md` | DM-банк текстов хендаутов | `build/handout` |
 | `<Hero>/<Hero>.md` | лист: механика, способности, `INVENTORY`-выписка, личность | `build/character`, `run/character`, `items.py` |
-| `SAGA.md` | память кампании: итог модуля, НПЦ, фракции, места, долги, нити; ссылки | `build/module`/`run/module-end` |
+| `SAGA.md` | память кампании: итог модуля, НПЦ, фракции, места, долги, нити; самодостаточные строки, ссылки необязательны | `build/module`/`run/module-end` |
 
 ## Вещи и деньги
 
 `state/ITEMS.md` — текущее состояние; `state/LEDGER.md` — история; `INVENTORY` в листе — выписка `owner=pc`.
 
 - **Писатель один — `items.py`**: `add`, `move`, `remove`, `money`, `charge`, `seed`, `check`, `sheet`.
+- **ID вещи — читаемый:** английская база + глобальный номер (`sword-001`, `rusty-sword-002`, `wallet-004`); `item-0001` — дефект импорта, не стиль.
 - Позиция: у кого-то — `owner=pc|npc-...`, `place=carried`; лежит само — `owner=none`, `place=loc-...`; `loc-...` у владельца не дублировать.
 - Деньги — медь; `money --amount` (минус — трата); заряд — `charge --by N`.
 - В конце сцены — `items.py check`; расхождение — пропущенная операция или `[fix]`, история не переписывается.

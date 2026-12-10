@@ -101,6 +101,55 @@ class ItemsTest(unittest.TestCase):
         self.assertEqual(out["added"], 2)
         self.assertTrue(items.cmd_check(self.args(), self.mod)["ok"])
 
+    def test_import_sheet_generates_readable_ids(self):
+        sheet = self.mod / "Hero.md"
+        sheet.write_text(
+            "# Hero\n\n<!-- INVENTORY:START -->\n"
+            "| Предмет | Кол-во | Заряды | Где | Примечание |\n"
+            "|---|---|---|---|---|\n"
+            "| Верёвка | 1 | — | при нём | |\n"
+            "| Ржавый меч | 1 | — | при нём | |\n"
+            "<!-- INVENTORY:END -->\n",
+            encoding="utf-8")
+        items.cmd_import_sheet(self.args(sheet=str(sheet)), self.mod)
+        rows = items.read_items(self.mod)
+        self.assertIn("rope-001", rows)
+        self.assertIn("sword-002", rows)
+        self.assertFalse(any(i.startswith("item-000") for i in rows))
+
+    def test_import_sheet_uses_english_id_map_and_global_counter(self):
+        sheet = self.mod / "Hero.md"
+        sheet.write_text(
+            "# Hero\n\n<!-- INVENTORY:START -->\n"
+            "| Предмет | Кол-во | Заряды | Где | Примечание |\n"
+            "|---|---|---|---|---|\n"
+            "| Верёвка | 1 | — | при нём | |\n"
+            "| Ржавый меч | 1 | — | при нём | |\n"
+            "<!-- INVENTORY:END -->\n",
+            encoding="utf-8")
+        id_map = self.mod / "ids.txt"
+        id_map.write_text("Верёвка|rope\nРжавый меч|rusty-sword\n", encoding="utf-8")
+        items.cmd_import_sheet(self.args(sheet=str(sheet), id_map=str(id_map),
+                                         id_prefix="", id_width=3), self.mod)
+        rows = items.read_items(self.mod)
+        self.assertEqual(rows["rope-001"]["name"], "Верёвка")
+        self.assertEqual(rows["rusty-sword-002"]["name"], "Ржавый меч")
+
+    def test_draft_id_map_lists_names(self):
+        sheet = self.mod / "Hero.md"
+        sheet.write_text(
+            "# Hero\n\n<!-- INVENTORY:START -->\n"
+            "| Предмет | Кол-во | Заряды | Где | Примечание |\n"
+            "|---|---|---|---|---|\n"
+            "| Верёвка | 1 | — | при нём | |\n"
+            "<!-- INVENTORY:END -->\n",
+            encoding="utf-8")
+        draft = self.mod / "ids.txt"
+        out = items.cmd_import_sheet(
+            self.args(sheet=str(sheet), draft_id_map=str(draft)), self.mod)
+        self.assertEqual(out["items"], 1)
+        self.assertIn("Верёвка|", draft.read_text(encoding="utf-8"))
+
     def test_check_finds_sheet_next_to_module(self):
         items.cmd_add(self.args(id="item-a", name="Вещь"), self.mod)
         items.cmd_money(self.args(amount=200), self.mod)

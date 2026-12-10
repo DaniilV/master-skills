@@ -27,6 +27,8 @@ for _s in (sys.stdout, sys.stderr):
 DECISIONS = ("fiat", "retcon", "house rule", "open", "compensate",
              "fix sheet", "fix log")
 WHO = ("DM", "player", "system", "table")
+KINDS = ("open", "style", "table", "fix")
+REPORTED = ("dm", "player", "lint")
 HEADER = ["#", "Дата/сцена", "Ожидалось", "Произошло", "Причина", "Кто",
           "Последствие", "Решение"]
 
@@ -98,9 +100,53 @@ def _next_number(text: str) -> int:
     return max(nums) + 1 if nums else 1
 
 
+def _append_section(path: Path, heading: str, bullet: str) -> None:
+    text = _read(path) if path.exists() else (
+        f"# SESSION ZERO — {path.parent.name}\n\n"
+        "> Договор стола на этот модуль.\n")
+    lines = text.splitlines()
+    start = None
+    for i, line in enumerate(lines):
+        if line.strip().lower() == heading.lower():
+            start = i
+            break
+    if start is None:
+        text = text.rstrip() + f"\n\n{heading}\n\n- {bullet}\n"
+    else:
+        end = len(lines)
+        for i in range(start + 1, len(lines)):
+            if lines[i].startswith("## "):
+                end = i
+                break
+        body = lines[start + 1:end]
+        while body and not body[-1].strip():
+            body.pop()
+        body.append(f"- {bullet}")
+        text = "\n".join(lines[:start + 1] + body + [""] + lines[end:]).rstrip() + "\n"
+    _atomic(path, text)
+
+
 def cmd_add(args, module: Path) -> dict:
     if not args.expected or not args.happened:
         raise GmError("--expected and --happened are required")
+    kind = (getattr(args, "kind", "open") or "open").strip().lower()
+    if kind not in KINDS:
+        raise GmError(f"--kind must be one of: {', '.join(KINDS)}")
+    if kind == "fix":
+        raise GmError("--kind fix: поймал до действия — исправь; в журнал не пиши")
+    reported = (getattr(args, "reported_by", "dm") or "dm").strip().lower()
+    if reported not in REPORTED:
+        raise GmError(f"--reported-by must be one of: {', '.join(REPORTED)}")
+    scene = args.scene or "—"
+    if kind in ("style", "table"):
+        heading = "## Стиль" if kind == "style" else "## Решения стола"
+        bullet = (f"{scene}: {args.expected} → {args.happened}"
+                  + (f" ({args.reason})" if args.reason else "")
+                  + (f" [поймал: {reported}]" if reported != "dm" else ""))
+        _append_section(module / "SESSION-ZERO.md", heading, bullet)
+        return {"command": "deviation route", "kind": kind, "heading": heading,
+                "path": str(module / "SESSION-ZERO.md")}
+
     decision = args.decision.strip().lower()
     if decision not in DECISIONS:
         raise GmError(f"--decision must be one of: {', '.join(DECISIONS)}")
@@ -116,12 +162,19 @@ def cmd_add(args, module: Path) -> dict:
                 "## Журнал\n\n| " + " | ".join(HEADER) + " |\n"
                 "|" + "---|" * len(HEADER) + "\n")
     num = _next_number(text)
-    scene = args.scene or "—"
+    reason = args.reason or "—"
+    if reported != "dm":
+        reason = f"{reason} (поймал: {reported})"
     row = [str(num), scene, args.expected, args.happened,
-           args.reason or "—", who, args.effect or "—", decision]
+           reason, who, args.effect or "—", decision]
     _atomic(path, _append_row(text, row))
+    rows = _next_number(text) - 1
+    if rows > 3:
+        print(f"deviation: {rows} строк — больше 3. Закрой их или перенеси "
+              f"стиль/правила в SESSION-ZERO; close.py заблокирует модуль.",
+              file=sys.stderr)
     return {"command": "deviation add", "n": num, "path": str(path),
-            "decision": decision, "who": who}
+            "decision": decision, "who": who, "reported_by": reported}
 
 
 def cmd_list(args, module: Path) -> dict:
@@ -137,6 +190,8 @@ def render(obj: dict) -> str:
     if obj["command"] == "deviation add":
         return (f"deviation add: #{obj['n']} — {obj['decision']} "
                 f"({obj['who']})\n→ {obj['path']}")
+    if obj["command"] == "deviation route":
+        return (f"deviation {obj['kind']}: {obj['heading']}\n→ {obj['path']}")
     return "\n".join(obj["lines"]) or "no deviations"
 
 
@@ -153,6 +208,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--who", default="DM")
     s.add_argument("--effect", default="")
     s.add_argument("--decision", default="fiat")
+    s.add_argument("--kind", default="open", choices=list(KINDS),
+                   help="open=journal; style=SESSION-ZERO checklist; "
+                        "table=SESSION-ZERO ruling; fix=refused")
+    s.add_argument("--reported-by", default="dm", choices=list(REPORTED),
+                   help="who detected it (metric, not blame)")
     s.add_argument("--scene", help="date/scene label; default '—'")
     s.set_defaults(func=cmd_add)
     s = sub.add_parser("list", help="show journal rows")

@@ -166,7 +166,7 @@ def run_batch(log: pathlib.Path, scene: str, system: str,
 
 def _read_input(path: str | None) -> dict:
     if path and path != "-":
-        text = pathlib.Path(path).read_text(encoding="utf-8")
+        text = pathlib.Path(path).read_text(encoding="utf-8-sig")
     else:
         text = sys.stdin.read()
     if not text.strip():
@@ -200,6 +200,8 @@ def main(argv: list | None = None) -> int:
     p.add_argument("--system", default="dnd5e")
     p.add_argument("--input", help="JSON file, or - for stdin")
     p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.add_argument("--split-dir",
+                   help="write open.md, hidden.md and rolls.json into this directory")
     args = p.parse_args(argv)
 
     try:
@@ -224,6 +226,19 @@ def main(argv: list | None = None) -> int:
 
     for warning in result["warnings"]:
         print(f"WARN: {warning}", file=sys.stderr)
+    if args.split_dir:
+        out = pathlib.Path(args.split_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        open_text = "\n".join(result["open"])
+        hidden_text = "\n".join(result["hidden"])
+        (out / "open.md").write_text(open_text + ("\n" if open_text else ""),
+                                     encoding="utf-8", newline="")
+        (out / "hidden.md").write_text(hidden_text + ("\n" if hidden_text else ""),
+                                       encoding="utf-8", newline="")
+        (out / "rolls.json").write_text(
+            json.dumps(result, ensure_ascii=False, indent=2),
+            encoding="utf-8", newline="")
+        print(f"deliver: {out}/open.md, hidden.md, rolls.json", file=sys.stderr)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:

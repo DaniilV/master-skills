@@ -265,6 +265,8 @@ python scripts/dice.py d20+5
 python scripts/combat.py init '<json>' --log "<module>/ROLLS.md" --scene "<scene>" --visibility order
 python scripts/combat_state.py --module "<module>" damage --name "<NPC>" --amount 6
 python scripts/items.py --module "<module>" seed --file items.seed --at "d1 08:00" --scene start
+python scripts/items.py --module "<module>" import-sheet --sheet "<Hero>.md" --id-map ids.txt
+python scripts/lint_build.py --module "<module>" --json
 python scripts/lint_run.py --module "<module>" --hero "<Hero>" --strict
 python scripts/inventory.py money --sheet "<Hero>/<Hero>.md" --spend 5cp --comment "обед"
 python scripts/inventory.py check --sheet "<Hero>/<Hero>.md" --ledger "<Hero>/LEDGER.md"
@@ -274,7 +276,7 @@ python systems/dnd5e/xp.py calc --level 3 --players 2 --monsters "goblin:1/4:3"
 python systems/dnd5e/lookup.py spell "fireball"
 ```
 
-`roll.py` — единственный разрешённый путь для броска за столом: он сразу пишет строку в `ROLLS.md`. Пачка бросков в обмене — `deliver.py`: он пишет все строки и отдаёт блоки `open` и `[hidden] … [/hidden]`. `combat_state.py` держит runtime `state/COMBAT.md`; `lint_run.py` проверяет доставку бросков, стартовые заглушки, `[hidden]`, сцены/время, часы и хронологию после прогона. В registry-модуле `items.py` — единственный писатель реестра вещей/денег и выписки `INVENTORY`; `items.py seed` засевает стартовые вещи; в legacy — `inventory.py`. Подробный синтаксис — в `ref/scripts.md`.
+`roll.py` — единственный разрешённый путь для броска за столом: он сразу пишет строку в `ROLLS.md`. Пачка бросков в обмене — `deliver.py`: он пишет все строки и отдаёт блоки `open` и `[hidden] … [/hidden]`. `combat_state.py` держит runtime `state/COMBAT.md`; `lint_run.py` проверяет доставку бросков, стартовые заглушки, `[hidden]`, сцены/время, часы и хронологию после прогона; `lint_build.py` — межфайловую сборку модуля. В registry-модуле `items.py` — единственный писатель реестра вещей/денег и выписки `INVENTORY`; `items.py seed` засевает стартовые вещи, `items.py import-sheet --id-map` даёт читаемые ID (`sword-001`, `wallet-004`); в legacy — `inventory.py`. Подробный синтаксис — в `ref/scripts.md`.
 
 `registry.py` — реестры НПЦ и мест, время, «кто где» и карта переходов; `brief.py` — компактные read-only выборки по модулю. Оба описаны в `ref/scripts.md`, схема — в `ref/data-model.md`.
 
@@ -303,11 +305,13 @@ python systems/dnd5e/sync_srd.py
 
 ## Тесты и git-хуки
 
-Юнит-тесты:
+Юнит-тесты скриптов и контрактные проверки документации:
 
 ```bash
 python -m unittest discover -s tests
 ```
+
+Что именно проверяется и чего эти тесты не ловят — `TESTING.md`.
 
 CI (`.github/workflows/smoke.yml`) запускает те же проверки на каждый push и pull request. Чтобы узнавать о падении до GitHub, включите локальные хуки один раз:
 

@@ -289,13 +289,87 @@ def do_calc(args: list[str]):
     print()
 
 
+CLASS_RU = {
+    "варвар": "barbarian", "воин": "fighter", "плут": "rogue",
+    "волшебник": "wizard", "жрец": "cleric", "бард": "bard",
+    "друид": "druid", "монах": "monk", "паладин": "paladin",
+    "следопыт": "ranger", "чародей": "sorcerer", "колдун": "warlock",
+}
+
+
+def _sheet_levelup(sheet: str, cls: str, from_lvl: int, hp_gained: int,
+                   to_lvl: int, write: bool) -> None:
+    """Read the sheet, compute/gate the HP line, optionally write it."""
+    import pathlib
+    path = pathlib.Path(sheet).expanduser()
+    if not path.exists():
+        print(f"error: sheet not found: {path}", file=sys.stderr)
+        raise SystemExit(2)
+    text = path.read_text(encoding="utf-8")
+    hp_m = re.search(r"\*\*Здоровье:\*\*\s*(\d+)\s*/\s*(\d+)", text)
+    cls_m = re.search(r"\*\*Класс:\*\*\s*(\S+)\s+(\d+)", text)
+    if not hp_m:
+        print("error: sheet has no '**Здоровье:** N / N' line", file=sys.stderr)
+        raise SystemExit(2)
+    cur, maximum = int(hp_m.group(1)), int(hp_m.group(2))
+    if cls_m:
+        sheet_cls = CLASS_RU.get(cls_m.group(1).lower(), cls_m.group(1).lower())
+        sheet_lvl = int(cls_m.group(2))
+        if sheet_lvl != from_lvl:
+            print(f"  warning: --from {from_lvl}, sheet says level {sheet_lvl}",
+                  file=sys.stderr)
+        if sheet_cls != cls:
+            print(f"  warning: --class {cls}, sheet says {sheet_cls}",
+                  file=sys.stderr)
+    new_max = maximum + hp_gained
+    print(f"  Sheet: {path.name} — HP {cur}/{maximum} → {new_max}/{new_max}")
+    if cur == maximum:
+        print("  (лист на полном HP; иначе поправь текущее HP вручную)")
+    if not write:
+        print("  dry run: добавь --write, чтобы обновить HP/уровень/кость хитов")
+        return
+    text = re.sub(r"(\*\*Здоровье:\*\*\s*)\d+(\s*/\s*)\d+",
+                  rf"\g<1>{new_max}\g<2>{new_max}", text, count=1)
+    text = re.sub(r"(\*\*Класс:\*\*\s*\S+\s+)\d+",
+                  rf"\g<1>{to_lvl}", text, count=1)
+    text = re.sub(r"\*\*\d+ уровень\.\*\*", f"**{to_lvl} уровень.**", text,
+                  count=1)
+    hd_m = re.search(r"(\*\*Кость хитов:\*\*\s*)(\d+)d(\d+)\s*\((\d+)/(\d+)\)",
+                     text)
+    if hd_m:
+        hd = int(hd_m.group(3))
+        text = text[:hd_m.start()] + \
+            f"{hd_m.group(1)}{to_lvl}d{hd} ({to_lvl}/{to_lvl})" + \
+            text[hd_m.end():]
+    path.write_text(text, encoding="utf-8", newline="")
+    print(f"  written: {path}")
+
+
 def do_levelup(args: list[str]):
-    cls = args[args.index("--class") + 1].lower() if "--class" in args else "fighter"
-    from_lvl = int(args[args.index("--from") + 1]) if "--from" in args else 1
+    sheet = args[args.index("--sheet") + 1] if "--sheet" in args else ""
+    cls = args[args.index("--class") + 1].lower() if "--class" in args else ""
+    from_lvl = int(args[args.index("--from") + 1]) if "--from" in args else None
+    if sheet and not cls:
+        import pathlib
+        text = pathlib.Path(sheet).expanduser().read_text(encoding="utf-8")
+        m = re.search(r"\*\*Класс:\*\*\s*(\S+)\s+(\d+)", text)
+        if m:
+            cls = CLASS_RU.get(m.group(1).lower(), m.group(1).lower())
+            if from_lvl is None:
+                from_lvl = int(m.group(2))
+    cls = cls or "fighter"
+    from_lvl = from_lvl or 1
     to_lvl = from_lvl + 1
     hp_roll = int(args[args.index("--hp-roll") + 1]) if "--hp-roll" in args else None
     con_mod_val = int(args[args.index("--con-mod") + 1]) if "--con-mod" in args else 0
-    hp_bonus = int(args[args.index("--hp-bonus") + 1]) if "--hp-bonus" in args else 0
+    hp_bonus = int(args[args.index("--hp-bonus") + 1]) if "--hp-bonus" in args else None
+    if hp_bonus is None and sheet:
+        import pathlib
+        text = pathlib.Path(sheet).expanduser().read_text(encoding="utf-8")
+        if re.search(r"(?i)\b(?:Крепкий|Tough)\b", text):
+            hp_bonus = 2
+            print("  Tough detected in the sheet: +2 HP per level")
+    hp_bonus = hp_bonus or 0
 
     hd = HIT_DICE.get(cls, 8)
     if hp_roll is not None and not (1 <= hp_roll <= hd):
@@ -313,9 +387,12 @@ def do_levelup(args: list[str]):
         print(f"  HP gained: d{hd}({hp_roll}) + CON({fmt(con_mod_val)}){bonus_text} = {hp_gained}")
     else:
         avg = (hd // 2 + 1) + con_mod_val + hp_bonus
+        hp_gained = avg
         print(f"  HP gained (avg): {avg}  ({hd//2+1} + CON {fmt(con_mod_val)}){bonus_text}")
 
     print(f"  XP threshold for level {to_lvl}: {XP_THRESHOLDS.get(to_lvl, 'MAX')}")
+    if sheet:
+        _sheet_levelup(sheet, cls, from_lvl, hp_gained, to_lvl, "--write" in args)
     print()
 
 

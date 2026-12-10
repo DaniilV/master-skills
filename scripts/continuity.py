@@ -30,6 +30,7 @@ import brief  # noqa: E402
 import deviation  # noqa: E402
 import intent  # noqa: E402
 import items  # noqa: E402
+import lint_run  # noqa: E402
 import social  # noqa: E402
 import trace  # noqa: E402
 
@@ -65,6 +66,11 @@ def cmd_check(args, module: Path) -> dict:
                                  f"markers {tr['markers']}"))
     except (Exception, SystemExit) as e:
         checks.append(_check("WARN", "transcript", str(e)))
+
+    hidden_rep = lint_run.Report()
+    lint_run.check_hidden_rolls_logged(module, hidden_rep)
+    checks.append(_check("BLOCK" if hidden_rep.errors else "OK", "hidden rolls",
+                         "; ".join(hidden_rep.errors[:3])))
 
     if (module / "state" / "WHERE.md").exists() or (module / "registry").exists():
         try:

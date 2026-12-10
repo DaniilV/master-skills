@@ -274,8 +274,15 @@ def perform_roll(log: pathlib.Path, scene: str, who: str, check: str,
     d20_cell = _roll_cell(r)
     mod_cell = f"{r['mod']:+d}" if r["mod"] else "0"
     check_full = check + _note_suffix(note)
+    verdict = r["verdict"] or ""
+    for en, ru in (("CRITICAL HIT", "крит"), ("AUTOMATIC MISS", "промах (нат. 1)"),
+                   ("CRITICAL SUCCESS", "крит. успех"),
+                   ("CRITICAL FAILURE", "крит. провал"),
+                   ("HIT", "попадание"), ("MISS", "промах"),
+                   ("SUCCESS", "успех"), ("FAILURE", "провал")):
+        verdict = verdict.replace(en, ru)
     line = (f"{_notation_label(notation)} {d20_cell}{format_modifier(r['mod'])} "
-            f"= {r['total']}{r['verdict'] or ''}")
+            f"= {r['total']}{verdict}")
 
     crit_mode = _crit_mode(argparse.Namespace(crit=crit, system=system, vs=vs), label)
     dmg_row = None

@@ -33,6 +33,22 @@ class ContinuityTest(unittest.TestCase):
         self.assertTrue(out["ok"], out)
         self.assertIn("transcript", [c["name"] for c in out["checks"]])
 
+    def test_hidden_roll_without_block_blocks_scene_close(self):
+        (self.mod / "TRANSCRIPT.md").write_text(
+            "# TRANSCRIPT\n"
+            "<!-- @ d1 08:00 | loc-a | scene 1 | Герой -->\n"
+            "**Игрок:** иду\n"
+            "**ДМ:** дорога\n", encoding="utf-8")
+        (self.mod / "ROLLS.md").write_text(
+            "| # | Сцена | Кто | Проверка | Сложность | Бросок | Мод | Итог | Результат | Скрытый |\n"
+            "|---|---|---|---|---|---|---|---|---|---|\n"
+            "| 1 | 1 | Волк | Укус | 14 | 16 | +4 | 20 | попадание | скрытый |\n",
+            encoding="utf-8")
+        out = continuity.cmd_check(SimpleNamespace(scene=None), self.mod)
+        self.assertFalse(out["ok"])
+        self.assertTrue(any(c["status"] == "BLOCK" and c["name"] == "hidden rolls"
+                            for c in out["checks"]))
+
     def test_malformed_marker_blocks(self):
         (self.mod / "TRANSCRIPT.md").write_text(
             "# TRANSCRIPT\n<!-- @ bad marker -->\n", encoding="utf-8")

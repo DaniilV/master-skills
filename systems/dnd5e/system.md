@@ -11,16 +11,16 @@ Read this file when mechanics are needed — combat, character, rules questions.
 
 | Hook | D&D 5e |
 |---|---|
-| `resolution` | d20 + ability modifier + proficiency (if proficient) vs DC, AC or save DC. |
+| `resolution` | d20 + ability modifier + proficiency (if proficient) vs DC, AC or save DC. A contest's DC is the other side's check total (record it as `9 (#35)`), never an invented number. Ranged/thrown attacks beyond normal range are at disadvantage; beyond long range they are impossible. Rage adds +2 only to melee weapon attacks using Strength — not to a thrown javelin. |
 | `modifiers` | Advantage/disadvantage = roll 2d20, keep the higher/lower. Bonuses and penalties stack per 5e. |
 | `critical` | Natural 20 on an attack = critical hit: roll damage dice twice, add modifiers once. Dice that are part of the attack's damage are doubled; separate riders are doubled only if their rule says so. |
 | `fumble` | None. Natural 1 on an attack = automatic miss. No equipment damage or critical fumble unless the table records it as a house rule. |
-| `initiative` | d20 + DEX modifier; highest first. Player-facing: the order only, not the numbers (policy B); initiative rolls are logged `скрытый`, with full numbers in `ROLLS.md`. |
+| `initiative` | d20 + DEX modifier; highest first. Ties: higher DEX; if still tied, the DM decides and records the reason in `ROLLS`. Player-facing: the order only, not the numbers (policy B); initiative rolls are logged `скрытый`, with full numbers in `ROLLS.md`. |
 | `defense` | AC = 10 + DEX (if unarmored) + armor/shield; attacks target AC. |
 | `health` | HP; damage reduces HP; temporary HP is tracked separately. |
 | `defeat` | 0 HP = unconscious; death saves 3 successes/failures; death by player choice or after 3 failures. |
 | `conditions` | **2014:** exhaustion 1 = disadvantage on ability checks. **2024:** exhaustion 1 = −2 to d20 tests and −5 ft speed per level. Other conditions per the Conditions table. |
-| `morale` | Optional table rule: when the leader falls, half the group is down, or the group is bloodied, roll d20 + morale modifier vs DC 10–15; failure = retreat or surrender. No morale stat = no automatic retreat. |
+| `morale` | Optional table rule: when the leader falls, half the group is down, or the group is bloodied, roll d20 + morale modifier vs DC 10–15; failure = retreat or surrender. `threshold` in a statblock is a condition (e.g. 4 HP), no roll; `none` = no automatic retreat. No morale stat = no automatic retreat. |
 | `surprise` | Determine before initiative. There is no surprise round: roll initiative for all. A surprised creature cannot move, act or react on its first turn, and cannot take reactions until that turn ends. Do not give a free attack before initiative and then a normal turn in round 1. |
 | `auto_detection` | Passive Perception/Investigation = 10 + modifier (+5 with advantage, −5 with disadvantage). |
 | `rest` | Short rest 1 hour (player chooses any number of Hit Dice, including zero; DM asks and does not auto-spend); long rest 8 hours (HP, Hit Dice, slots, exhaustion −1). 2024: all Hit Dice on a long rest. |
@@ -28,6 +28,10 @@ Read this file when mechanics are needed — combat, character, rules questions.
 | `advancement` | XP thresholds or milestones; see `systems/dnd5e/advancement.md` for the full level-up procedure: HP method (average/roll), Hit Dice, features, ASI, spells and `character.py levelup --hp-bonus N`. |
 | `statblock` | AC, HP, attacks, saves, skills, senses, traits, optional morale. Keep it as a structured block in the NPC card; live HP/status/conditions go to `state/COMBAT.md` via `combat_state.py`, not back into the card. |
 | `encounter_budget` | Solo heuristic: rounds-to-drop and damage-per-round; see `build/encounter.md`. |
+
+### Resolver
+
+`systems/dnd5e/resolve.py` applies these hooks for initiative, attacks, contests and morale: it reads the hero sheet and the NPC statblocks, decides the notation/mode/DC, and writes through `roll.py` (`init/attack/contest/morale`). `scripts/roll.py` stays system-agnostic; do not add 5e arithmetic there.
 
 ### Module resources in D&D 5e
 

@@ -97,6 +97,38 @@ class LintRunTest(unittest.TestCase):
         lint_run.check_rolls_delivered(self.mod, "Герой", rep)
         self.assertEqual(len(rep.errors), 1)
 
+    def test_hidden_roll_must_be_logged_in_hidden_block(self):
+        self.write("ROLLS.md", (
+            "| # | Сцена | Кто | Проверка | Сложность | Бросок | Мод | Итог | Результат | Скрытый |\n"
+            "|---|---|---|---|---|---|---|---|---|---|\n"
+            "| 1 | 1 | Волк | Укус | 14 | 16 | +4 | 20 | попадание | скрытый |\n"))
+        self.write("TRANSCRIPT.md", "**ДМ:** волк кусает.\n")
+        rep = lint_run.Report()
+        lint_run.check_hidden_rolls_logged(self.mod, rep)
+        self.assertEqual(len(rep.errors), 1)
+        self.assertIn("hidden roll", rep.errors[0])
+
+    def test_hidden_roll_in_block_is_accepted(self):
+        self.write("ROLLS.md", (
+            "| # | Сцена | Кто | Проверка | Сложность | Бросок | Мод | Итог | Результат | Скрытый |\n"
+            "|---|---|---|---|---|---|---|---|---|---|\n"
+            "| 1 | 1 | Волк | Укус | 14 | 16 | +4 | 20 | попадание | скрытый |\n"))
+        self.write("TRANSCRIPT.md",
+                   "**ДМ:** волк кусает.\n\n[hidden]\nВолк — Укус: d20 16 + 4 = 20\n[/hidden]\n")
+        rep = lint_run.Report()
+        lint_run.check_hidden_rolls_logged(self.mod, rep)
+        self.assertEqual(rep.errors, [])
+
+    def test_open_roll_does_not_need_hidden_block(self):
+        self.write("ROLLS.md", (
+            "| # | Сцена | Кто | Проверка | Сложность | Бросок | Мод | Итог | Результат | Скрытый |\n"
+            "|---|---|---|---|---|---|---|---|---|---|\n"
+            "| 1 | 1 | Герой | Атака | 13 | 18 | +5 | 23 | попадание | открытый |\n"))
+        self.write("TRANSCRIPT.md", "**ДМ:** d20 18 + 5 = 23 — попадание.\n")
+        rep = lint_run.Report()
+        lint_run.check_hidden_rolls_logged(self.mod, rep)
+        self.assertEqual(rep.errors, [])
+
     def test_last_player_line_and_chronicle(self):
         self.write("TRANSCRIPT.md", "**ДМ:** текст\n\n**Игрок:** иду\n")
         self.write("CHRONICLE.md", "Пока пусто: прогон не начат.\n")

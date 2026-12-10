@@ -1,5 +1,6 @@
 import pathlib
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -71,6 +72,56 @@ class LintSendTest(unittest.TestCase):
         issues = lint_send.scan_text(
             text, roll_lines=["Открытый бросок — Атака: d20 4 + 5 = 9"], strict=False)
         self.assertIn("roll_missing", {c for _s, c, _m in issues})
+
+
+class SlotsDriftTest(unittest.TestCase):
+    """The OOC slot line is the player's only view of a limited resource.
+
+    If it is typed from memory instead of printed by `slots.py`, it drifts
+    from the sheet — exactly what happened in the cold-sun fight.
+    """
+
+    SHEET = """# Hero
+
+## Resources
+<!-- SLOTS:START -->
+| Level | Total | Used |
+|---|---|---|
+| 1 | 4 | 0 |
+| 2 | 3 | 2 |
+<!-- SLOTS:END -->
+"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = pathlib.Path(self.tmp.name)
+        self.module = root / "Camp" / "4-cold-sun"
+        self.module.mkdir(parents=True)
+        hero = root / "Camp" / "Hero"
+        hero.mkdir()
+        (hero / "Hero.md").write_text(self.SHEET, encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def codes(self, text):
+        return {code for _sev, code, _msg in lint_send.scan_text(text, self.module)}
+
+    def test_slot_line_must_match_the_sheet(self):
+        self.assertNotIn("slots_drift", self.codes(
+            "Ты выходишь.\n[OOC] Ячейки: 1 круг 4/4; 2 круг 1/3.\n"))
+        self.assertIn("slots_drift", self.codes(
+            "Ты выходишь.\n[OOC] Ячейки: 2 круг 2/3.\n"))
+
+    def test_iz_form_is_checked_too(self):
+        self.assertIn("slots_drift", self.codes(
+            "[OOC] Ячейки: 2 круг — осталось 2 из 3.\n"))
+        self.assertNotIn("slots_drift", self.codes(
+            "[OOC] Ячейки: 2 круг — осталось 1 из 3.\n"))
+
+    def test_no_slot_line_means_no_check(self):
+        self.assertNotIn("slots_drift", self.codes(
+            "Ты выходишь.\n[OOC] Это бонусное действие: удар и отход.\n"))
 
 
 if __name__ == "__main__":

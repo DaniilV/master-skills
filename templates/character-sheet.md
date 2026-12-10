@@ -60,9 +60,26 @@
 | — | — | — |
 
 ## Resources
+
+> Ячейки заклинаний — блок `SLOTS`, пишет только `slots.py` (`init`/`spend`/`recover`/`set`/`check`). В таблице — `Used`; игроку показывай остаток из вывода скрипта. Ручная правка блока — дефект, а не ярлык.
+> Для систем без ячеек сохрани смысл: ресурс, его максимум и потраченное.
+
+### Spell Slots
+
+<!-- SLOTS:START -->
+| Level | Total | Used |
+|---|---|---|
+| 1 | 0 | 0 |
+<!-- SLOTS:END -->
+
+### Class resources
+
+- **<resource>:** <remaining> / <max> (<recovery>)
+
+### Module resources
+
 - **Fate (Судьба):** <remaining> / <per module; default 1>
 - **System luck / bonus resource:** <remaining> / <per system> (if applicable)
-- **Other:**
 
 ## Saves / Resistances
 | STR | DEX | CON | INT | WIS | CHA |
@@ -97,11 +114,6 @@
 | Name | Attack Bonus | Damage | Type | Notes |
 |------|-------------|--------|------|-------|
 | | | | | |
-
-## Resources (slots / power points / etc.)
-| Level | Total | Used |
-|-------|-------|------|
-| 1st | | |
 
 ## Spells / Powers
 

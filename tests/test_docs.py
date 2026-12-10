@@ -336,6 +336,18 @@ class PostFormatContractTest(unittest.TestCase):
 
 
 class TemplateContractTest(unittest.TestCase):
+    def test_sheet_template_has_one_resources_block(self):
+        text = read("templates/character-sheet.md")
+        self.assertEqual(text.count("## Resources"), 1,
+                         "sheet template has two Resources sections again")
+        self.assertIn("<!-- SLOTS:START -->", text)
+        self.assertIn("slots.py", text)
+
+    def test_slot_writer_is_reachable(self):
+        for rel in ("run/character.md", "run/combat.md", "ref/scripts.md",
+                    "paths.md", "SKILL.md"):
+            self.assertIn("slots.py", read(rel), f"{rel}: no slots.py")
+
     def test_state_template_has_fields_the_linter_reads(self):
         text = read("templates/state.md")
         for field in ("**Time:**", "**Date:**", "**Сцена/обмен:**",

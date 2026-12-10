@@ -14,6 +14,7 @@
 | Закрытие сцены/модуля | `close.py` |
 | НПЦ, места, сцены, часы, время, «кто где» | `registry.py`; дорога — `travel.py` |
 | Вещи, деньги, заряды | `items.py` |
+| Ячейки заклинаний | `slots.py` |
 | Чтение состояния | `brief.py` |
 | Запись логов | `note.py` |
 | Разбор заявки | `intent.py` |
@@ -70,6 +71,22 @@ registry.py where fix|void|history|verify
 - `scene new` создаёт скелет; `scene import` — разовый перенос из `PLAN.md`.
 - `clock step/set` — единственный путь менять часы; пишут `state/CLOCK-LOG.md`.
 - `where move` проверяет маршрут и время; `where verify`/`time verify` — блокеры.
+
+## Ячейки заклинаний — `slots.py`
+
+```text
+slots.py --sheet <Hero>/<Hero>.md init --levels 1:4,2:3,3:3
+slots.py --sheet <Hero>/<Hero>.md show [--ooc]
+slots.py --sheet <Hero>/<Hero>.md spend --level 2 [--n 1] [--spell "Flaming Sphere"]
+slots.py --sheet <Hero>/<Hero>.md recover (--all | --level 2 [--n 1])
+slots.py --sheet <Hero>/<Hero>.md set --level 2 (--total N | --used N)
+slots.py --sheet <Hero>/<Hero>.md check
+```
+
+- `slots.py` — единственный писатель блока `<!-- SLOTS:START -->` в листе. `Used` — в таблице; `spend`/`recover` печатают готовую строку `[OOC] … осталось X из Y`, её и отправляй игроку.
+- `spend` отказывает, если ячеек не хватает; `recover --all` — долгий отдых, `recover --level N --n K` — короткий отдых/классовая способность; `set` — уровень, повышение, добавление нового круга.
+- `check`: пропуск круга, `Used > Total`, дубли — код 1. `lint_send.py` сверяет `[OOC]`-строку с блоком (`slots_drift`).
+- Нет блока — `init`; если в листе есть строка `**Ячейки:**`/`**Слоты:**`, блок встаёт под ней, иначе — в раздел `## Resources`.
 
 ## Вещи — `items.py`
 
@@ -131,7 +148,7 @@ travel.py --module M --from LOC --to LOC [--with npc-a,npc-b] [--reason "..."]
 - `lint_send` — гейт до отправки: штампы сцены/времени, «Бросков нет», меню подходов, сводки, `[hidden]`, `ooc_crowded`, отсутствующий `Порядок ходов:` (для `combat`), не влезшие open-броски — ошибки; неизвестные имена — предупреждения (`--strict` делает их ошибками).
 - `_out/dN-HHMM.md` — единственный источник player-facing текста; имя из `**Time:**` (`d3 18:10` → `_out/d3-1810.md`, `-b` при совпадении минуты). Тот же файл идёт в `note.py transcript --dm-file`.
 - Порядок: `deliver.py --split-dir _out/d3-1810` (или `roll.py` для одного броска) → `open.md` в `_out/d3-1810.md`, `hidden.md` — только для `note.py hidden`, `rolls.json` — для `lint_send --rolls` → `lint_send` → отправка → `note.py transcript --dm-file` → `note.py hidden --text-file _out/d3-1810/hidden.md` (если hidden был). `deliver.py` не пишет лог, `note.py hidden` не бросает.
-- `close.py` запускает `continuity`, `lint_run`, `items check`, `registry/time/where`, считает `DEVIATIONS`, проверяет `SAGA`, эпилог, бой. `BLOCK` — модуль не закрыт; `WARN` — `--waive "код=причина"` (пишется в `DM-TRACE`, если он включён). Коды: `continuity`, `lint`, `lint_warnings`, `items`, `registry`, `time`, `where`, `combat`, `sheet_status`, `deviations`, `saga`, `epilogue`, `player_caught`.
+- `close.py` запускает `continuity`, `lint_run`, `items check`, `slots check`, `registry/time/where`, считает `DEVIATIONS`, проверяет `SAGA`, эпилог, бой. `BLOCK` — модуль не закрыт; `WARN` — `--waive "код=причина"` (пишется в `DM-TRACE`, если он включён). Коды: `continuity`, `lint`, `lint_warnings`, `items`, `slots`, `registry`, `time`, `where`, `combat`, `sheet_status`, `deviations`, `saga`, `epilogue`, `player_caught`.
 - `travel.py` двигает время по ребру `MAP.md` и, по `--with`, переносит НПЦ; вместо ручного `time advance` «на глаз».
 
 ## Служебные — `trace.py`, `clue.py`, `deviation.py`, `continuity.py`

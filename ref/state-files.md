@@ -76,12 +76,12 @@
 | `CHRONICLE.md` | выжимка по сценам и датам | `note.py chronicle` |
 | `CLUE-MAP.md` | факт → локация/носитель → как найти → цена → что открывает | `build/mystery`, `clue.py found` |
 | `HANDOUTS.md` | DM-банк текстов хендаутов | `build/handout` |
-| `<Hero>/<Hero>.md` | лист: механика, способности, `INVENTORY`-выписка, личность | `build/character`, `run/character`, `items.py` |
+| `<Hero>/<Hero>.md` | лист: механика, способности, `INVENTORY`-выписка, `SLOTS`, личность | `build/character`, `run/character`, `items.py`, `slots.py` |
 | `SAGA.md` | память кампании: итог модуля, НПЦ, фракции, места, долги, нити; самодостаточные строки, ссылки необязательны | `build/module`/`run/module-end` |
 
 ## Вещи и деньги
 
-`state/ITEMS.md` — текущее состояние; `state/LEDGER.md` — история; `INVENTORY` в листе — выписка `owner=pc`.
+`state/ITEMS.md` — текущее состояние; `state/LEDGER.md` — история; `INVENTORY` в листе — выписка `owner=pc`. Ячейки — блок `SLOTS` в листе, пишет `slots.py`; `Used` — потрачено, игроку — остаток.
 
 - **Писатель один — `items.py`**: `add`, `move`, `remove`, `money`, `charge`, `seed`, `check`, `sheet`.
 - **ID вещи — читаемый:** английская база + глобальный номер (`sword-001`, `rusty-sword-002`, `wallet-004`); `item-0001` — дефект импорта, не стиль.

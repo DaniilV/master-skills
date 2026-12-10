@@ -163,6 +163,22 @@ def _items(module: Path, sheet: Path | None) -> Item:
                 f"{len(errs)} errors" if errs else "")
 
 
+def _slots(sheet: Path | None) -> Item:
+    """The slot table is the only record of a limited resource; check it parses."""
+    if not sheet:
+        return Item("slots", "slots check", "OK", "no sheet")
+    rc, out, err = _run("slots.py", ["--sheet", str(sheet), "--json", "check"])
+    data = _json(out)
+    if not data:
+        if "нет блока SLOTS" in (err or ""):
+            return Item("slots", "slots check", "OK", "no slot block")
+        return Item("slots", "slots check", "BLOCK",
+                    (err or out).strip()[:200])
+    errs = data.get("errors") or []
+    return Item("slots", "slots check", "OK" if data.get("ok") else "BLOCK",
+                "; ".join(str(e) for e in errs[:3]))
+
+
 def _registry(module: Path) -> list[Item]:
     out = []
     for code, args in (
@@ -293,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
     lint_err, lint_warn = _lint(module)
     items += [lint_err, lint_warn]
     items.append(_items(module, sheet))
+    items.append(_slots(sheet))
     items += _registry(module)
     items.append(_combat(module))
     items.append(_sheet_status(module, sheet))

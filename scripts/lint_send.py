@@ -19,6 +19,8 @@ Checks:
   * `[OOC]` without a d20 line — OOC exists for rolls, not for commentary;
   * several `[OOC]` blocks in one paragraph — Markdown joins their lines into
     a single line, so they must be one block or be split by a blank line;
+  * an `[OOC]` slot line that disagrees with the sheet's SLOTS block — the
+    numbers the player reads must come from `slots.py`, not from memory;
   * a name from a card with `name_known: false`, unless it is introduced in
     this very message ("Я Дарн", "меня зовут…");
   * `--stage combat`: the first combat post must carry `Порядок ходов:`;
@@ -76,6 +78,57 @@ ROLL_LINE = re.compile(r"(?i)\bd20\b[^\n]*=\s*\d+")
 OOC_MARK = re.compile(r"(?i)\[OOC\]")
 # A paragraph is what Markdown renders as one line: a single newline is soft.
 PARAGRAPH = re.compile(r"(?:\r?\n[ \t]*){2,}")
+SLOT_LINE = re.compile(r"(?i)\[OOC\][^\n]*ячейк")
+SLOT_PAIR = re.compile(r"(\d{1,2})\s*круг\w*[^;\n]*?(\d+)\s*(?:/|из)\s*(\d+)")
+
+
+def _hero_sheets(module: Path) -> list[Path]:
+    """Sheets next to the module folder that carry a SLOTS block."""
+    found: list[Path] = []
+    roots = [module, module.parent]
+    for root in roots:
+        candidates = list(root.glob("*.md")) + list(root.glob("*/*.md"))
+        for path in sorted(candidates):
+            if path.name in ("MANIFEST.md", "SAGA.md") or path in found:
+                continue
+            try:
+                if "SLOTS:START" in read_text(path):
+                    found.append(path)
+            except Exception:
+                continue
+    return found
+
+
+def scan_slots(text: str, module: Path) -> list[tuple[str, str, str]]:
+    lines = [line for line in text.splitlines() if SLOT_LINE.search(line)]
+    if not lines:
+        return []
+    claims = SLOT_PAIR.findall(lines[-1])
+    if not claims:
+        return []
+    sheets = _hero_sheets(module)
+    if len(sheets) != 1:
+        return []
+    try:
+        import slots as slotmod
+        rows = slotmod.parse(read_text(sheets[0]))
+    except Exception:
+        return []
+    sheet = {r["level"]: (r["total"] - r["used"], r["total"]) for r in rows}
+    bad: list[str] = []
+    for level, left, total in claims:
+        level, left, total = int(level), int(left), int(total)
+        if level not in sheet:
+            bad.append(f"{level} круг: в листе нет ячеек этого уровня")
+        elif (left, total) != sheet[level]:
+            bad.append(f"{level} круг: в OOC {left}/{total}, "
+                       f"в листе {sheet[level][0]}/{sheet[level][1]}")
+    if not bad:
+        return []
+    return [("error", "slots_drift",
+             "OOC-ячейки расходятся с листом (" + "; ".join(bad) +
+             ") — сначала `slots.py spend/recover`, потом текст")]
+
 
 
 def _word(name: str) -> re.Pattern:
@@ -151,6 +204,10 @@ def scan_text(text: str, module: Path | None = None, *, stage: str = "scene",
         add("error", "ooc_crowded",
             "несколько [OOC] в одном абзаце — собери их в один блок или "
             "раздели пустой строкой (одиночный перенос склеивается в строку)")
+
+    if module is not None:
+        for sev, code, msg in scan_slots(text, module):
+            add(sev, code, msg)
 
     if re.search(r"(?i)\[OOC\]", text) and not ROLL_LINE.search(text):
         # A bare "[OOC] Бросков нет" is caught by `no_roll`; rules/action-economy

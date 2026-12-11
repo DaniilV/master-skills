@@ -24,6 +24,10 @@ EXTERNAL_SCRIPTS = {"send.py", "push_stats.py", "www.py"}
 # Links with placeholders point at a built module, not at this repo.
 PLACEHOLDER_LINKS = ("<", "N-slug/", "SYSTEM-PORTING.md")
 
+FENCE_RE = re.compile(r"^```.*?^```[^\n]*$", re.M | re.S)
+INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+LINK_RE = re.compile(r"\]\(([^)\s]+)\)")
+
 FLAG_RE = re.compile(r"(?<![\w-])--[a-z][\w-]*")
 CMD_RE = re.compile(
     r"^(?:python\s+|(?:\$|PS>)\s+)?(?P<path>(?:[\w.-]+/)*[\w-]+\.py)\b(?P<rest>.*)$")
@@ -82,6 +86,18 @@ def fenced_commands():
                 yield rel, number, match.group("path"), match.group("rest")
 
 
+def link_targets(text):
+    """Link targets in prose, ignoring code fences and inline code spans.
+
+    A doc may quote the syntax itself, e.g. `` `](...)` `` in TESTING.md.
+    That sample is not a link: on Windows a path of only dots is the directory
+    itself, so it resolved and the test passed, while on Linux it broke CI.
+    """
+    text = FENCE_RE.sub("", text)
+    text = INLINE_CODE_RE.sub("", text)
+    return LINK_RE.findall(text)
+
+
 def section(text, heading):
     """Return a markdown section, ignoring headings inside code fences."""
     lines = text.splitlines()
@@ -115,7 +131,7 @@ class DocLinkTest(unittest.TestCase):
         for path in md_files():
             rel = path.relative_to(ROOT).as_posix()
             text = path.read_text(encoding="utf-8")
-            for target in re.findall(r"\]\(([^)\s]+)\)", text):
+            for target in link_targets(text):
                 if target.startswith(("http://", "https://", "mailto:", "#")):
                     continue
                 if any(mark in target for mark in PLACEHOLDER_LINKS):
@@ -124,6 +140,14 @@ class DocLinkTest(unittest.TestCase):
                 if not local.exists():
                     broken.append(f"{rel} -> {target}")
         self.assertEqual(broken, [], "broken local links:\n" + "\n".join(broken))
+
+    def test_link_syntax_quoted_in_code_is_not_a_link(self):
+        # `](...)` inside a code span is a sample, not a link (it resolved on
+        # Windows and broke the Linux CI run).
+        self.assertEqual(
+            link_targets("Локальные `](...)` и [канон](ref/post.md)."),
+            ["ref/post.md"])
+        self.assertEqual(link_targets("```\n[пример](missing.md)\n```\n"), [])
 
     def test_referenced_repo_files_exist(self):
         pattern = re.compile(
